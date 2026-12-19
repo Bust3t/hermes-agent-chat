@@ -1,6 +1,6 @@
 // Підключення до рідного протоколу Hermes gateway через міст bridge.py (офіційний клієнт Hermes).
 import { type ChildProcessWithoutNullStreams, spawn } from 'node:child_process'
-import { join } from 'node:path'
+import { delimiter, join } from 'node:path'
 import { createInterface } from 'node:readline'
 import { HERMES_AGENT_DIR, HERMES_HOME, HERMES_PYTHON } from './config.ts'
 
@@ -79,8 +79,10 @@ class Gateway {
   start() {
     if (this.child || this.stopped) return
     const child = spawn(PYTHON, [BRIDGE], {
-      cwd: HERMES,
-      env: { ...process.env, PYTHONPATH: HERMES, HERMES_HOME, PYTHONUNBUFFERED: '1' },
+      // Windows: keep the child's cwd out of the sealed WindowsApps directory.
+      cwd: process.platform === 'win32' ? HERMES_HOME : HERMES,
+      // Windows: the sealed tools-python has no venv site-packages (websockets etc.); add them explicitly.
+      env: { ...process.env, PYTHONPATH: process.platform === 'win32' ? [HERMES, join(HERMES, '..', 'venv', 'Lib', 'site-packages')].join(delimiter) : HERMES, HERMES_HOME, PYTHONUNBUFFERED: '1' },
       stdio: ['pipe', 'pipe', 'pipe'],
     })
     this.child = child

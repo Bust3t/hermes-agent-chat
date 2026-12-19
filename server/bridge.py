@@ -23,6 +23,7 @@ import asyncio
 import json
 import math
 import sys
+import threading
 import urllib.error
 import urllib.request
 
@@ -138,12 +139,31 @@ async def pump_events(client):
 
 async def pump_stdin(client):
     loop = asyncio.get_running_loop()
-    reader = asyncio.StreamReader(limit=16 * 1024 * 1024)
-    await loop.connect_read_pipe(lambda: asyncio.StreamReaderProtocol(reader), sys.stdin)
+    # Windows: asyncio's proactor pipe transport cannot read the pipes Node spawns the
+    # bridge with (readline fails with OSError 9 "The handle is invalid" even when the
+    # transport is kept alive; libuv pipes are not overlapped). Blocking reads work, so
+    # pump stdin through a daemon thread feeding an asyncio queue.
+    q: asyncio.Queue = asyncio.Queue()
+
+    def _pump() -> None:
+        try:
+            while True:
+                line = sys.stdin.readline()
+                if not line:
+                    loop.call_soon_threadsafe(q.put_nowait, None)
+                    return
+                loop.call_soon_threadsafe(q.put_nowait, line)
+        except BaseException as exc:  # noqa: BLE001
+            loop.call_soon_threadsafe(q.put_nowait, exc)
+
+    threading.Thread(target=_pump, daemon=True).start()
     while True:
-        line = await reader.readline()
-        if not line:
+        item = await q.get()
+        if item is None:
             return  # Node закрив stdin — виходимо
+        if isinstance(item, BaseException):
+            raise item
+        line = item
         try:
             msg = json.loads(line)
         except ValueError:
