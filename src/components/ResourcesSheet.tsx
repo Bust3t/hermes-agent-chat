@@ -5,6 +5,7 @@ import { useContext, useEffect, useMemo, useState } from 'react'
 import { uploadUrl } from '../api.ts'
 import { emit } from '../bus.ts'
 import { fileKind, formatSize } from '../fileKind.ts'
+import { dateTimeFmt, t } from '../i18n/index.ts'
 import { answerUrls, findUrls, youtubeId } from '../links.ts'
 import type { Attachment, LinkPreview, Message } from '../shared.ts'
 import { openInViewer, viewKind } from '../viewer.ts'
@@ -28,9 +29,8 @@ export function chatResources(list: Message[]): Record<Tab, Item[]> {
   return out
 }
 
-const dateFmt = new Intl.DateTimeFormat('uk', { day: 'numeric', month: 'short' })
-const when = (m: Message) => dateFmt.format(m.createdAt)
-const who = (m: Message) => (m.role === 'assistant' ? 'Hermes' : 'Ти')
+const when = (m: Message) => dateTimeFmt({ day: 'numeric', month: 'short' }).format(m.createdAt)
+const who = (m: Message) => (m.role === 'assistant' ? 'Hermes' : t('Ти'))
 
 const hostOf = (url: string) => {
   try {
@@ -73,7 +73,7 @@ function LinkRow({ m, url, onReveal }: { m: Message; url: string; onReveal: () =
           </span>
         </span>
       </button>
-      <a className="icon-btn" href={url} target="_blank" rel="noreferrer noopener" title="Відкрити посилання" aria-label="Відкрити посилання">
+      <a className="icon-btn" href={url} target="_blank" rel="noreferrer noopener" title={t('Відкрити посилання')} aria-label={t('Відкрити посилання')}>
         <ArrowUpRight size={18} />
       </a>
     </li>
@@ -97,7 +97,7 @@ function FileRow({ m, a, onReveal }: { m: Message; a: Attachment; onReveal: () =
         </span>
       </button>
       {canView && (
-        <a className="icon-btn" href={uploadUrl(a.id)} target="_blank" rel="noreferrer" title="Переглянути" aria-label="Переглянути" onClick={(e) => openInViewer(e, { url: uploadUrl(a.id), ...a })}>
+        <a className="icon-btn" href={uploadUrl(a.id)} target="_blank" rel="noreferrer" title={t('Переглянути')} aria-label={t('Переглянути')} onClick={(e) => openInViewer(e, { url: uploadUrl(a.id), ...a })}>
           <Eye size={18} />
         </a>
       )}
@@ -114,7 +114,7 @@ const EMPTY: Record<Tab, string> = {
 
 export function ResourcesSheet({ list, onClose }: { list: Message[]; onClose: () => void }) {
   const res = useMemo(() => chatResources(list), [list])
-  const [tab, setTab] = useState<Tab>(() => (['media', 'files', 'links'] as const).find((t) => res[t].length) ?? 'media')
+  const [tab, setTab] = useState<Tab>(() => (['media', 'files', 'links'] as const).find((k) => res[k].length) ?? 'media')
   const reveal = (m: Message, att?: string) => {
     onClose()
     // Після закриття шторки: інакше фокус, що повертається на кнопку, смикає прокрутку.
@@ -122,17 +122,17 @@ export function ResourcesSheet({ list, onClose }: { list: Message[]; onClose: ()
   }
   const items = res[tab]
   return (
-    <Sheet title="Ресурси чату" className="res-sheet" onClose={onClose}>
+    <Sheet title={t('Ресурси чату')} className="res-sheet" onClose={onClose}>
       <div className="seg seg-wide res-tabs" role="tablist">
-        {(['media', 'files', 'links'] as const).map((t) => (
-          <button key={t} type="button" role="tab" aria-selected={t === tab} className={t === tab ? 'is-on' : ''} onClick={() => setTab(t)}>
-            {LABELS[t]}
-            {res[t].length > 0 && <span className="res-count">{res[t].length}</span>}
+        {(['media', 'files', 'links'] as const).map((k) => (
+          <button key={k} type="button" role="tab" aria-selected={k === tab} className={k === tab ? 'is-on' : ''} onClick={() => setTab(k)}>
+            {t(LABELS[k])}
+            {res[k].length > 0 && <span className="res-count">{res[k].length}</span>}
           </button>
         ))}
       </div>
       {!items.length ? (
-        <p className="res-empty">{EMPTY[tab]}</p>
+        <p className="res-empty">{t(EMPTY[tab])}</p>
       ) : tab === 'media' ? (
         <div className="res-grid">
           {items.map((it) =>

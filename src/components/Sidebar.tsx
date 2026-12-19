@@ -23,6 +23,7 @@ import {
 } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent as ReactMouseEvent, type ReactNode, type RefObject } from 'react'
 import { createPortal } from 'react-dom'
+import { dateTimeFmt, t } from '../i18n/index.ts'
 import type { Chat, ChatList } from '../shared.ts'
 
 type Props = {
@@ -60,7 +61,7 @@ function groupOf(ts: number): string {
   if (d.getTime() >= today.getTime() - day) return 'Вчора'
   if (d.getTime() >= today.getTime() - 7 * day) return 'Попередні 7 днів'
   if (d.getTime() >= today.getTime() - 30 * day) return 'Попередні 30 днів'
-  return d.toLocaleDateString('uk-UA', { month: 'long', year: 'numeric' })
+  return dateTimeFmt({ month: 'long', year: 'numeric' }).format(d)
 }
 
 // ---------- Меню: на телефоні нижня шторка, на комп'ютері випадне ----------
@@ -204,8 +205,8 @@ function ChatItem({ chat, active, narrow, lists, indent, onSelect, onRename, onP
   let actions: Action[]
   if (menu === 'confirm') {
     actions = [
-      { label: 'Так, видалити', icon: <Trash2 size={sz} />, danger: true, run: run(onDelete) },
-      { label: 'Скасувати', icon: <X size={sz} />, run: () => setMenu('main') },
+      { label: t('Так, видалити'), icon: <Trash2 size={sz} />, danger: true, run: run(onDelete) },
+      { label: t('Скасувати'), icon: <X size={sz} />, run: () => setMenu('main') },
     ]
   } else if (menu === 'lists') {
     actions = lists.map((l) => ({
@@ -214,22 +215,22 @@ function ChatItem({ chat, active, narrow, lists, indent, onSelect, onRename, onP
       checked: chat.listId === l.id,
       run: run(() => onMove(l.id)),
     }))
-    if (chat.listId) actions.push({ label: 'Прибрати зі списку', icon: <FolderMinus size={sz} />, run: run(() => onMove(null)) })
+    if (chat.listId) actions.push({ label: t('Прибрати зі списку'), icon: <FolderMinus size={sz} />, run: run(() => onMove(null)) })
   } else {
     actions = [
-      ...(unread ? [{ label: 'Позначити прочитаним', icon: <CheckCheck size={sz} />, run: run(onRead) }] : []),
+      ...(unread ? [{ label: t('Позначити прочитаним'), icon: <CheckCheck size={sz} />, run: run(onRead) }] : []),
       {
-        label: 'Перейменувати',
+        label: t('Перейменувати'),
         icon: <Pencil size={sz} />,
         run: run(() => {
           setTitle(chat.title)
           setEditing(true)
         }),
       },
-      { label: chat.pinned ? 'Відкріпити' : 'Закріпити', icon: chat.pinned ? <PinOff size={sz} /> : <Pin size={sz} />, run: run(onPin) },
+      { label: chat.pinned ? t('Відкріпити') : t('Закріпити'), icon: chat.pinned ? <PinOff size={sz} /> : <Pin size={sz} />, run: run(onPin) },
     ]
-    if (lists.length) actions.push({ label: inList ? `У списку «${inList.name}»` : 'Додати до списку', icon: <FolderPlus size={sz} />, run: () => setMenu('lists') })
-    actions.push({ label: 'Видалити', icon: <Trash2 size={sz} />, danger: true, run: () => setMenu('confirm') })
+    if (lists.length) actions.push({ label: inList ? t('У списку «{name}»', { name: inList.name }) : t('Додати до списку'), icon: <FolderPlus size={sz} />, run: () => setMenu('lists') })
+    actions.push({ label: t('Видалити'), icon: <Trash2 size={sz} />, danger: true, run: () => setMenu('confirm') })
   }
 
   return (
@@ -246,11 +247,11 @@ function ChatItem({ chat, active, narrow, lists, indent, onSelect, onRename, onP
         }}
         {...press.handlers}
       >
-        {chat.running && <span className="running-dot" aria-label="Працює" />}
-        <span className="chat-title">{chat.title || 'Новий чат'}</span>
+        {chat.running && <span className="running-dot" aria-label={t('Працює')} />}
+        <span className="chat-title">{chat.title || t('Новий чат')}</span>
         {chat.jobs?.length ? (
           chat.jobs.every((j) => !j.enabled) ? (
-            <span className="chat-job-state" title="Задачі на паузі">
+            <span className="chat-job-state" title={t('Задачі на паузі')}>
               <Pause size={12} />
             </span>
           ) : (
@@ -260,21 +261,21 @@ function ChatItem({ chat, active, narrow, lists, indent, onSelect, onRename, onP
           )
         ) : null}
         {unread > 0 && (
-          <span className={`chat-unread ${chat.muted ? 'is-muted' : ''}`} title={chat.muted ? 'Непрочитане (сповіщення вимкнені)' : 'Непрочитане'}>
+          <span className={`chat-unread ${chat.muted ? 'is-muted' : ''}`} title={chat.muted ? t('Непрочитане (сповіщення вимкнені)') : t('Непрочитане')}>
             {unread > 99 ? '99+' : unread}
           </span>
         )}
       </button>
       {!narrow && (
-        <button type="button" className="chat-more" aria-label="Дії" onClick={() => setMenu((m) => (m ? null : 'main'))}>
+        <button type="button" className="chat-more" aria-label={t('Дії')} onClick={() => setMenu((m) => (m ? null : 'main'))}>
           <MoreHorizontal size={16} />
         </button>
       )}
       {menu && (
         <ActionMenu
           narrow={narrow}
-          title={chat.title || 'Новий чат'}
-          note={menu === 'confirm' ? 'Видалити чат і його сесію в Hermes?' : menu === 'lists' ? 'Перемістити до списку' : undefined}
+          title={chat.title || t('Новий чат')}
+          note={menu === 'confirm' ? t('Видалити чат і його сесію в Hermes?') : menu === 'lists' ? t('Перемістити до списку') : undefined}
           actions={actions}
           onClose={close}
         />
@@ -349,10 +350,10 @@ function ListBlock({ list, chats, p, closed, toggle, item }: {
         )}
         {!p.narrow && !editing && (
           <>
-            <button type="button" className="chat-more" title="Новий чат у списку" aria-label="Новий чат у списку" onClick={() => p.onNewInList(list.id)}>
+            <button type="button" className="chat-more" title={t('Новий чат у списку')} aria-label={t('Новий чат у списку')} onClick={() => p.onNewInList(list.id)}>
               <Plus size={16} />
             </button>
-            <button type="button" className="chat-more" aria-label="Дії зі списком" onClick={() => setMenu((m) => (m ? null : 'main'))}>
+            <button type="button" className="chat-more" aria-label={t('Дії зі списком')} onClick={() => setMenu((m) => (m ? null : 'main'))}>
               <MoreHorizontal size={16} />
             </button>
           </>
@@ -361,24 +362,24 @@ function ListBlock({ list, chats, p, closed, toggle, item }: {
           <ActionMenu
             narrow={p.narrow}
             title={list.name}
-            note={menu === 'confirm' ? 'Видалити список? Чати з нього лишаться в «Нещодавніх».' : undefined}
+            note={menu === 'confirm' ? t('Видалити список? Чати з нього лишаться в «Нещодавніх».') : undefined}
             actions={
               menu === 'confirm'
                 ? [
-                    { label: 'Так, видалити список', icon: <Trash2 size={sz} />, danger: true, run: run(() => p.onDeleteList(list.id)) },
-                    { label: 'Скасувати', icon: <X size={sz} />, run: () => setMenu('main') },
+                    { label: t('Так, видалити список'), icon: <Trash2 size={sz} />, danger: true, run: run(() => p.onDeleteList(list.id)) },
+                    { label: t('Скасувати'), icon: <X size={sz} />, run: () => setMenu('main') },
                   ]
                 : [
-                    { label: 'Новий чат у списку', icon: <SquarePen size={sz} />, run: run(() => p.onNewInList(list.id)) },
+                    { label: t('Новий чат у списку'), icon: <SquarePen size={sz} />, run: run(() => p.onNewInList(list.id)) },
                     {
-                      label: 'Перейменувати',
+                      label: t('Перейменувати'),
                       icon: <Pencil size={sz} />,
                       run: run(() => {
                         setName(list.name)
                         setEditing(true)
                       }),
                     },
-                    { label: 'Видалити список', icon: <Trash2 size={sz} />, danger: true, run: () => setMenu('confirm') },
+                    { label: t('Видалити список'), icon: <Trash2 size={sz} />, danger: true, run: () => setMenu('confirm') },
                   ]
             }
             onClose={close}
@@ -386,7 +387,7 @@ function ListBlock({ list, chats, p, closed, toggle, item }: {
         )}
       </div>
       {!closed && chats.map((c) => item(c, true))}
-      {!closed && chats.length === 0 && <div className="list-empty">Порожньо. Додай чат через його меню.</div>}
+      {!closed && chats.length === 0 && <div className="list-empty">{t('Порожньо. Додай чат через його меню.')}</div>}
     </div>
   )
 }
@@ -477,21 +478,21 @@ export function Sidebar(p: Props) {
       {p.narrow ? (
         <div className="m-head">
           <span className="m-title">Hermes</span>
-          <button type="button" className="m-round" aria-label="Пошук чатів" onClick={toggleSearch}>
+          <button type="button" className="m-round" aria-label={t('Пошук чатів')} onClick={toggleSearch}>
             {searching ? <X size={22} /> : <Search size={22} />}
           </button>
         </div>
       ) : (
         <>
           <div className="sidebar-top">
-            <button type="button" className="icon-btn" title="Сховати панель" aria-label="Сховати панель" onClick={p.onClose}>
+            <button type="button" className="icon-btn" title={t('Сховати панель')} aria-label={t('Сховати панель')} onClick={p.onClose}>
               <PanelLeftClose size={20} />
             </button>
             <div className="sidebar-top-right">
-              <button type="button" className="icon-btn" title="Пошук чатів" aria-label="Пошук чатів" onClick={toggleSearch}>
+              <button type="button" className="icon-btn" title={t('Пошук чатів')} aria-label={t('Пошук чатів')} onClick={toggleSearch}>
                 <Search size={19} />
               </button>
-              <button type="button" className="icon-btn" title="Новий чат" aria-label="Новий чат" onClick={p.onNew}>
+              <button type="button" className="icon-btn" title={t('Новий чат')} aria-label={t('Новий чат')} onClick={p.onNew}>
                 <SquarePen size={19} />
               </button>
             </div>
@@ -505,7 +506,7 @@ export function Sidebar(p: Props) {
       {searching && (
         <div className="sidebar-search">
           <Search size={p.narrow ? 18 : 15} />
-          <input autoFocus placeholder="Пошук чатів" value={query} onChange={(e) => setQuery(e.target.value)} />
+          <input autoFocus placeholder={t('Пошук чатів')} value={query} onChange={(e) => setQuery(e.target.value)} />
         </div>
       )}
       <div className="chat-list">
@@ -516,28 +517,28 @@ export function Sidebar(p: Props) {
                 <span className="nav-icon">
                   <BookOpen size={p.narrow ? 24 : 18} />
                 </span>
-                <span>База знань</span>
+                <span>{t('База знань')}</span>
               </button>
             )}
             <button type="button" className={`nav-row ${p.pluginsActive ? 'is-active' : ''}`} onClick={p.onPlugins}>
               <span className="nav-icon">
                 <Blocks size={p.narrow ? 24 : 18} />
               </span>
-              <span>Плагіни</span>
+              <span>{t('Плагіни')}</span>
             </button>
           </div>
         )}
 
         {fresh.length > 0 && (
           <div className="chat-group">
-            <div className="chat-group-title">Нові</div>
+            <div className="chat-group-title">{t('Нові')}</div>
             {fresh.map((c) => item(c))}
           </div>
         )}
 
         {pinned && (
           <div className="chat-group">
-            <div className="chat-group-title">Закріплено</div>
+            <div className="chat-group-title">{t('Закріплено')}</div>
             {pinned[1].map((c) => item(c))}
           </div>
         )}
@@ -551,7 +552,7 @@ export function Sidebar(p: Props) {
               onClick={() => toggleList(TASKS_GROUP)}
             >
               <AlarmClock size={p.narrow ? 16 : 13} />
-              <span>Задачі</span>
+              <span>{t('Задачі')}</span>
               {tasksClosed && <span className="group-count">{taskChats.length}</span>}
               <ChevronRight size={p.narrow ? 16 : 13} className={`list-chevron ${tasksClosed ? '' : 'is-open'}`} />
             </button>
@@ -563,8 +564,8 @@ export function Sidebar(p: Props) {
         {!q && (
           <div className="chat-group">
             <div className="chat-group-title group-with-action">
-              <span>Списки</span>
-              <button type="button" className="group-action" aria-label="Новий список" title="Новий список" onClick={() => setNewList('')}>
+              <span>{t('Списки')}</span>
+              <button type="button" className="group-action" aria-label={t('Новий список')} title={t('Новий список')} onClick={() => setNewList('')}>
                 <Plus size={p.narrow ? 20 : 15} />
               </button>
             </div>
@@ -581,7 +582,7 @@ export function Sidebar(p: Props) {
                 <Folder size={p.narrow ? 20 : 16} />
                 <input
                   autoFocus
-                  placeholder="Назва списку"
+                  placeholder={t('Назва списку')}
                   value={newList}
                   onChange={(e) => setNewList(e.target.value)}
                   onBlur={() => {
@@ -604,7 +605,7 @@ export function Sidebar(p: Props) {
             ))}
             {p.lists.length === 0 && newList === null && (
               <button type="button" className="list-hint" onClick={() => setNewList('')}>
-                Створи список, щоб групувати чати
+                {t('Створи список, щоб групувати чати')}
               </button>
             )}
           </div>
@@ -612,26 +613,26 @@ export function Sidebar(p: Props) {
 
         {rest.map(([g, list]) => (
           <div key={g} className="chat-group">
-            <div className="chat-group-title">{g}</div>
+            <div className="chat-group-title">{t(g)}</div>
             {list.map((c) => item(c))}
           </div>
         ))}
-        {!groups.length && q && <div className="chat-empty">Нічого не знайдено</div>}
-        {!p.chats.length && !q && <div className="chat-empty">Тут з’являться твої чати</div>}
+        {!groups.length && q && <div className="chat-empty">{t('Нічого не знайдено')}</div>}
+        {!p.chats.length && !q && <div className="chat-empty">{t('Тут з’являться твої чати')}</div>}
       </div>
       {p.narrow ? (
         <div className="m-foot">
           <button type="button" className="m-new" onClick={p.onNew}>
             <SquarePen size={22} />
-            <span>Чат</span>
+            <span>{t('Чат')}</span>
           </button>
-          <button type="button" className="m-round" aria-label="Налаштування" onClick={p.onSettings}>
+          <button type="button" className="m-round" aria-label={t('Налаштування')} onClick={p.onSettings}>
             <Settings size={22} />
           </button>
         </div>
       ) : (
         <div className="sidebar-foot">
-          <button type="button" className="user-row is-button" onClick={p.onSettings} title="Налаштування">
+          <button type="button" className="user-row is-button" onClick={p.onSettings} title={t('Налаштування')}>
             <span className="avatar">{p.username.slice(0, 1).toUpperCase()}</span>
             <span className="user-name">{p.username}</span>
             <Settings size={18} className="user-row-gear" />

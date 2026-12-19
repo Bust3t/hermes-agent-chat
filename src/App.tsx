@@ -18,6 +18,7 @@ import { ShareSheet } from './components/ShareSheet.tsx'
 import { Sidebar } from './components/Sidebar.tsx'
 import { useChats } from './hooks/useChats.ts'
 import { useVisible } from './hooks/useVisible.ts'
+import { t, useLang } from './i18n/index.ts'
 import { holdKeyboard } from './keyboard.ts'
 import { kb, obsidianUriToPath } from './kb.ts'
 import { reportPresence } from './push.ts'
@@ -36,6 +37,7 @@ const goJobs = (r: JobsRoute | null) => (r ? navigateTo(jobsUrl(r)) : navigate(n
 const goKb = (r: KbRoute) => navigateTo(kbUrl(r))
 
 export default function App() {
+  useLang()
   const [auth, setAuth] = useState<'unknown' | 'out' | 'in'>('unknown')
   const [username, setUsername] = useState('')
   /** База знань увімкнена на сервері (VAULT_PATH); null — ще не знаємо. */
@@ -223,11 +225,11 @@ export default function App() {
   useEffect(() => {
     const page =
       route.kind === 'kb'
-        ? 'База знань · Hermes'
+        ? t('База знань · Hermes')
         : route.kind === 'jobs'
-          ? 'Розклад · Hermes'
+          ? t('Розклад · Hermes')
           : route.kind === 'plugins'
-            ? 'Плагіни · Hermes'
+            ? t('Плагіни · Hermes')
             : current?.title
               ? `${current.title} · Hermes`
               : 'Hermes'
@@ -355,7 +357,7 @@ export default function App() {
       onMode={setMode}
     />
   ) : (
-    <div className="composer-legacy">Цей чат створено старою версією: його можна читати, а продовжити розмову — у новому чаті.</div>
+    <div className="composer-legacy">{t('Цей чат створено старою версією: його можна читати, а продовжити розмову — у новому чаті.')}</div>
   )
 
   const newList = !currentId && newListId ? lists.find((l) => l.id === newListId) : undefined
@@ -442,7 +444,7 @@ export default function App() {
             openSidebar={() => setSidebar(true)}
             version={store.kbVersion}
             discuss={(note) => {
-              setDraft('new', `Нотатка «${note.title}» з бази знань (${note.path}). `)
+              setDraft('new', t('Нотатка «{title}» з бази знань ({path}). ', { title: note.title, path: note.path }))
               navigate(null)
             }}
           />
@@ -463,7 +465,7 @@ export default function App() {
               newList && (
                 <div className="welcome-list">
                   <span className="welcome-list-dot" style={{ background: newList.color }} />
-                  Новий чат у списку «{newList.name}»
+                  {t('Новий чат у списку «{name}»', { name: newList.name })}
                 </div>
               )
             }
@@ -476,7 +478,7 @@ export default function App() {
             flash={flash}
           />
         )}
-        {dragging && <div className="drop-overlay">Перетягни файли сюди, щоб додати їх до повідомлення</div>}
+        {dragging && <div className="drop-overlay">{t('Перетягни файли сюди, щоб додати їх до повідомлення')}</div>}
         {error && <div className="toast">{error}</div>}
         {settingsOpen && (
           <Settings

@@ -16,6 +16,7 @@ import {
   Database,
   type LucideIcon,
 } from 'lucide-react'
+import { t } from './i18n/index.ts'
 
 export type FileKind = { label: string; color: string; Icon: LucideIcon }
 
@@ -38,16 +39,16 @@ const BY_EXT: [RegExp, FileKind][] = [
 
 export function fileKind(name: string, mime = ''): FileKind & { ext: string } {
   const ext = (name.includes('.') ? name.split('.').pop()! : '').toLowerCase()
-  for (const [re, k] of BY_EXT) if (re.test(ext)) return { ...k, ext }
-  if (mime.startsWith('video/')) return { label: 'Відео', color: '#e54666', Icon: FileVideo, ext }
-  if (mime.startsWith('audio/')) return { label: 'Аудіо', color: '#8e4ec6', Icon: FileAudio, ext }
-  if (mime.startsWith('image/')) return { label: 'Зображення', color: '#0ea5e9', Icon: FileImage, ext }
-  return { label: 'Файл', color: '#6f6f6f', Icon: FileIcon, ext }
+  for (const [re, k] of BY_EXT) if (re.test(ext)) return { ...k, label: t(k.label), ext }
+  if (mime.startsWith('video/')) return { label: t('Відео'), color: '#e54666', Icon: FileVideo, ext }
+  if (mime.startsWith('audio/')) return { label: t('Аудіо'), color: '#8e4ec6', Icon: FileAudio, ext }
+  if (mime.startsWith('image/')) return { label: t('Зображення'), color: '#0ea5e9', Icon: FileImage, ext }
+  return { label: t('Файл'), color: '#6f6f6f', Icon: FileIcon, ext }
 }
 
 export function formatSize(n: number) {
-  if (n < 1024) return `${n} Б`
-  if (n < 1024 * 1024) return `${Math.max(1, Math.round(n / 1024))} КБ`
-  if (n < 1024 * 1024 * 1024) return `${(n / 1024 / 1024).toFixed(n < 10 * 1024 * 1024 ? 1 : 0)} МБ`
-  return `${(n / 1024 / 1024 / 1024).toFixed(n < 10 * 1024 ** 3 ? 2 : 1)} ГБ`
+  if (n < 1024) return t('{n} Б', { n })
+  if (n < 1024 * 1024) return t('{n} КБ', { n: Math.max(1, Math.round(n / 1024)) })
+  if (n < 1024 * 1024 * 1024) return t('{n} МБ', { n: (n / 1024 / 1024).toFixed(n < 10 * 1024 * 1024 ? 1 : 0) })
+  return t('{n} ГБ', { n: (n / 1024 / 1024 / 1024).toFixed(n < 10 * 1024 ** 3 ? 2 : 1) })
 }

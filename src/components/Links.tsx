@@ -1,6 +1,7 @@
 import { Globe, Play } from 'lucide-react'
 import { createContext, useContext, useEffect, useState } from 'react'
 import { unfurl } from '../api.ts'
+import { t } from '../i18n/index.ts'
 import { answerUrls, findUrls, shortUrl, splitLinks, youtubeId } from '../links.ts'
 import type { LinkPreview } from '../shared.ts'
 
@@ -59,7 +60,7 @@ function YouTubeCard({ url, p }: { url: string; p: LinkPreview | null }) {
             allowFullScreen
           />
         ) : (
-          <button type="button" className="yt-thumb" aria-label="Відтворити відео" onClick={() => setPlaying(true)}>
+          <button type="button" className="yt-thumb" aria-label={t('Відтворити відео')} onClick={() => setPlaying(true)}>
             <img
               src={thumb}
               alt=""
@@ -72,12 +73,12 @@ function YouTubeCard({ url, p }: { url: string; p: LinkPreview | null }) {
             <span className="yt-play">
               <Play size={22} fill="currentColor" />
             </span>
-            {yt.start ? <span className="yt-start">з {fmtTime(yt.start)}</span> : null}
+            {yt.start ? <span className="yt-start">{t('з {time}', { time: fmtTime(yt.start) })}</span> : null}
           </button>
         )}
       </div>
       <a className="yt-meta" href={url} target="_blank" rel="noreferrer noopener">
-        <span className="yt-title">{p?.title ?? (p ? 'Відео на YouTube' : ' ')}</span>
+        <span className="yt-title">{p?.title ?? (p ? t('Відео на YouTube') : ' ')}</span>
         <span className="yt-channel">
           <span className="yt-logo" aria-hidden>
             <Play size={8} fill="currentColor" />
@@ -195,7 +196,7 @@ export function AnswerLinks({ text }: { text: string }) {
         ? links.map((u) => <Preview key={u} url={u} many={links.length > 1} />)
         : links.length > 2 && (
             <div className="sources">
-              <span className="sources-label">Джерела · {total}</span>
+              <span className="sources-label">{t('Джерела · {n}', { n: total })}</span>
               <div className="sources-row">
                 {links.map((u) => (
                   <SourceChip key={u} url={u} />

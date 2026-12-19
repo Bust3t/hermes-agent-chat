@@ -3,6 +3,7 @@
 import { AlertTriangle, Loader2, Square, Volume2 } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { emit, on } from '../../bus.ts'
+import { t } from '../../i18n/index.ts'
 
 type State = 'idle' | 'loading' | 'playing' | 'error'
 
@@ -59,7 +60,7 @@ export function SpeakButton({ messageId }: { messageId: string }) {
   }, [])
   const mine = owner === messageId
   const s: State = mine ? state : 'idle'
-  const label = s === 'loading' ? 'Готую озвучку… (натисни, щоб скасувати)' : s === 'playing' ? 'Зупинити' : s === 'error' ? 'Не вдалося озвучити. Ще раз?' : 'Прочитати вголос'
+  const label = s === 'loading' ? t('Готую озвучку… (натисни, щоб скасувати)') : s === 'playing' ? t('Зупинити') : s === 'error' ? t('Не вдалося озвучити. Ще раз?') : t('Прочитати вголос')
   return (
     <button type="button" className={`icon-btn ${s === 'playing' ? 'is-speaking' : ''}`} title={label} aria-label={label} onClick={() => (mine && (s === 'loading' || s === 'playing') ? stop() : play(messageId))}>
       {s === 'loading' ? <Loader2 size={16} className="spin" /> : s === 'playing' ? <Square size={14} fill="currentColor" /> : s === 'error' ? <AlertTriangle size={16} /> : <Volume2 size={16} />}

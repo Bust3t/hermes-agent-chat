@@ -2,6 +2,7 @@ import { KeyRound, Loader2 } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { api } from '../api.ts'
 import * as passkey from '../passkey.ts'
+import { t } from '../i18n/index.ts'
 
 export function Login({ onDone }: { onDone: () => void }) {
   const [username, setUsername] = useState('')
@@ -65,20 +66,20 @@ export function Login({ onDone }: { onDone: () => void }) {
         {showKey && (
           <button type="button" className="btn btn-primary btn-wide key-btn" disabled={busy === 'key'} onClick={() => void withKey()}>
             {busy === 'key' ? <Loader2 size={18} className="spin" /> : <KeyRound size={18} />}
-            Увійти з ключем
+            {t('Увійти з ключем')}
           </button>
         )}
-        {showKey && showPassword && <div className="login-or">або</div>}
+        {showKey && showPassword && <div className="login-or">{t('або')}</div>}
         {showPassword && (
           <>
-            <input autoComplete="username webauthn" aria-label="Логін" placeholder="Логін" value={username} onChange={(e) => setUsername(e.target.value)} />
-            <input type="password" autoComplete="current-password" aria-label="Пароль" placeholder="Пароль" value={password} onChange={(e) => setPassword(e.target.value)} />
+            <input autoComplete="username webauthn" aria-label={t('Логін')} placeholder={t('Логін')} value={username} onChange={(e) => setUsername(e.target.value)} />
+            <input type="password" autoComplete="current-password" aria-label={t('Пароль')} placeholder={t('Пароль')} value={password} onChange={(e) => setPassword(e.target.value)} />
             <button type="submit" className={`btn btn-wide ${showKey ? '' : 'btn-primary'}`} disabled={busy === 'password' || !username || !password}>
-              {busy === 'password' ? <Loader2 size={18} className="spin" /> : 'Увійти з паролем'}
+              {busy === 'password' ? <Loader2 size={18} className="spin" /> : t('Увійти з паролем')}
             </button>
           </>
         )}
-        {!showPassword && !showKey && methods && <div className="login-error">Цей браузер не підтримує ключі доступу.</div>}
+        {!showPassword && !showKey && methods && <div className="login-error">{t('Цей браузер не підтримує ключі доступу.')}</div>}
         {error && <div className="login-error">{error}</div>}
       </form>
     </div>

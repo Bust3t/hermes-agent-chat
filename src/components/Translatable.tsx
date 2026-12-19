@@ -3,6 +3,7 @@ import { Languages, Loader2 } from 'lucide-react'
 import { useState } from 'react'
 import { api } from '../api.ts'
 import { looksEnglish } from '../lang.ts'
+import { t } from '../i18n/index.ts'
 
 /** Переклади за цей сеанс: повторне відкриття картки не питає сервер (а сервер — модель) ще раз. */
 const memo = new Map<string, string>()
@@ -37,7 +38,7 @@ export function Translatable({ text, className = '' }: { text: string; className
       <p className={className}>{showing && translated ? translated : text}</p>
       <button type="button" className="translate-btn" disabled={busy} onClick={() => void toggle()}>
         {busy ? <Loader2 size={14} className="spin" /> : <Languages size={14} />}
-        {busy ? 'Перекладаю…' : showing ? 'Показати оригінал' : 'Перекласти'}
+        {busy ? t('Перекладаю…') : showing ? t('Показати оригінал') : t('Перекласти')}
       </button>
       {error && <span className="field-hint is-error">{error}</span>}
     </div>

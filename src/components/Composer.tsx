@@ -3,6 +3,7 @@ import { useEffect, useImperativeHandle, useMemo, useRef, useState, type ReactNo
 import { type CommandInfo, api, uploadUrl } from '../api.ts'
 import { useAutosize } from '../hooks/useAutosize.ts'
 import { canRecord, useRecorder } from '../hooks/useRecorder.ts'
+import { t } from '../i18n/index.ts'
 import { getPrefs } from '../prefs.ts'
 import type { Attachment, ChatMode } from '../shared.ts'
 
@@ -50,9 +51,9 @@ function ModePicker({ mode, onMode }: { mode: ChatMode; onMode: (m: ChatMode) =>
   const cur = MODES.find((m) => m.mode === mode) ?? MODES[1]!
   return (
     <div className="mode-picker" ref={box}>
-      <button type="button" className={`mode-chip is-${mode}`} onClick={() => setOpen((o) => !o)} title="Режим (Shift+Tab)">
+      <button type="button" className={`mode-chip is-${mode}`} onClick={() => setOpen((o) => !o)} title={t('Режим (Shift+Tab)')}>
         <cur.Icon size={15} />
-        <span className="mode-chip-label">{cur.label}</span>
+        <span className="mode-chip-label">{t(cur.label)}</span>
         <ChevronDown size={14} />
       </button>
       {open && (
@@ -71,8 +72,8 @@ function ModePicker({ mode, onMode }: { mode: ChatMode; onMode: (m: ChatMode) =>
                 <m.Icon size={16} />
               </span>
               <span className="menu-item-main">
-                {m.label}
-                <span className="menu-item-sub">{m.hint}</span>
+                {t(m.label)}
+                <span className="menu-item-sub">{t(m.hint)}</span>
               </span>
               {m.mode === mode && <Check size={16} />}
             </button>
@@ -142,7 +143,7 @@ export function Composer({ ref, running, answering, onSend, onStop, onSteer, onB
       setTranscribing(true)
       try {
         const { text: heard } = await api.transcribe(audio)
-        if (!heard.trim()) throw new Error('Нічого не розпізнано: спробуй ще раз, ближче до мікрофона')
+        if (!heard.trim()) throw new Error(t('Нічого не розпізнано: спробуй ще раз, ближче до мікрофона'))
         if (keyRef.current !== key) return
         setText((prev) => {
           const next = prev.trim() ? `${prev.replace(/\s+$/, '')} ${heard.trim()}` : heard.trim()
@@ -245,8 +246,8 @@ export function Composer({ ref, running, answering, onSend, onStop, onSteer, onB
             const firstSkill = c.skill && !matches[i - 1]?.skill
             return (
               <div key={c.name}>
-                {i === 0 && !c.skill && <div className="slash-group">Команди</div>}
-                {firstSkill && <div className="slash-group">Навички</div>}
+                {i === 0 && !c.skill && <div className="slash-group">{t('Команди')}</div>}
+                {firstSkill && <div className="slash-group">{t('Навички')}</div>}
                 <button
                   type="button"
                   role="option"
@@ -288,7 +289,7 @@ export function Composer({ ref, running, answering, onSend, onStop, onSteer, onB
                     <Loader2 size={16} className="spin" />
                   </span>
                 )}
-                <button type="button" className="chip-x" aria-label="Прибрати" onClick={() => setFiles((x) => x.filter((y) => y.key !== f.key))}>
+                <button type="button" className="chip-x" aria-label={t('Прибрати')} onClick={() => setFiles((x) => x.filter((y) => y.key !== f.key))}>
                   <X size={12} />
                 </button>
               </div>
@@ -298,7 +299,7 @@ export function Composer({ ref, running, answering, onSend, onStop, onSteer, onB
         {quote && (
           <div className="composer-quote">
             <span className="composer-quote-text">{quote.replace(/\n\s*\n+/g, '\n')}</span>
-            <button type="button" className="icon-btn composer-quote-x" title="Прибрати цитату" aria-label="Прибрати цитату" onMouseDown={(e) => e.preventDefault()} onClick={() => setQuote(draftKey, '')}>
+            <button type="button" className="icon-btn composer-quote-x" title={t('Прибрати цитату')} aria-label={t('Прибрати цитату')} onMouseDown={(e) => e.preventDefault()} onClick={() => setQuote(draftKey, '')}>
               <X size={14} />
             </button>
           </div>
@@ -307,7 +308,7 @@ export function Composer({ ref, running, answering, onSend, onStop, onSteer, onB
           ref={area}
           rows={1}
           value={text}
-          placeholder={recorder.recording ? 'Слухаю…' : transcribing ? 'Розпізнаю…' : answering ? 'Своя відповідь…' : running ? 'Уточнити задачу чи спитати до речі…' : commands ? 'Напиши Hermes або «/» для команд' : 'Напиши Hermes'}
+          placeholder={recorder.recording ? t('Слухаю…') : transcribing ? t('Розпізнаю…') : answering ? t('Своя відповідь…') : running ? t('Уточнити задачу чи спитати до речі…') : commands ? t('Напиши Hermes або «/» для команд') : t('Напиши Hermes')}
           onChange={(e) => {
             setText(e.target.value)
             drafts.set(draftKey, e.target.value)
@@ -363,7 +364,7 @@ export function Composer({ ref, running, answering, onSend, onStop, onSteer, onB
             if (document.activeElement === area.current && (e.target as Element).closest('button')) e.preventDefault()
           }}
         >
-          <button type="button" className="icon-btn round" title="Прикріпити файл" aria-label="Прикріпити файл" onClick={() => {
+          <button type="button" className="icon-btn round" title={t('Прикріпити файл')} aria-label={t('Прикріпити файл')} onClick={() => {
               // Вибір фото на iPhone ховає клавіатуру, а поле лишалося б у фокусі без неї: стартовий екран
               // тримав би поле внизу, ніби клавіатура ще відкрита. Знімаємо фокус самі.
               area.current?.blur()
@@ -393,10 +394,10 @@ export function Composer({ ref, running, answering, onSend, onStop, onSteer, onB
           )}
           {recorder.recording ? (
             <>
-              <button type="button" className="icon-btn round" title="Скасувати запис" aria-label="Скасувати запис" onClick={() => recorder.stop(false)}>
+              <button type="button" className="icon-btn round" title={t('Скасувати запис')} aria-label={t('Скасувати запис')} onClick={() => recorder.stop(false)}>
                 <X size={18} />
               </button>
-              <button type="button" className="send-btn is-rec" title="Готово: розпізнати" aria-label="Зупинити запис і розпізнати" onClick={() => recorder.stop()}>
+              <button type="button" className="send-btn is-rec" title={t('Готово: розпізнати')} aria-label={t('Зупинити запис і розпізнати')} onClick={() => recorder.stop()}>
                 <Check size={18} strokeWidth={2.6} />
               </button>
             </>
@@ -406,8 +407,8 @@ export function Composer({ ref, running, answering, onSend, onStop, onSteer, onB
               <button
                 type="button"
                 className="icon-btn round mic-btn"
-                title="Надиктувати"
-                aria-label="Надиктувати"
+                title={t('Надиктувати')}
+                aria-label={t('Надиктувати')}
                 disabled={transcribing}
                 onClick={() => void recorder.start()}
               >
@@ -416,27 +417,27 @@ export function Composer({ ref, running, answering, onSend, onStop, onSteer, onB
             )
           )}
           {recorder.recording ? null : running && answering && text.trim() ? (
-            <button type="button" className="send-btn" title="Відповісти" aria-label="Відповісти" disabled={!canSend} onClick={() => void submit()}>
+            <button type="button" className="send-btn" title={t('Відповісти')} aria-label={t('Відповісти')} disabled={!canSend} onClick={() => void submit()}>
               {busy ? <Loader2 size={18} className="spin" /> : <ArrowUp size={20} strokeWidth={2.4} />}
             </button>
           ) : running && text.trim() ? (
             <>
               {onBtw && (
-                <button type="button" className="send-btn is-aside" title="Спитати до речі: окрема відповідь, задача не переривається" aria-label="Спитати до речі" disabled={!canSend} onClick={() => void submit(true)}>
+                <button type="button" className="send-btn is-aside" title={t('Спитати до речі: окрема відповідь, задача не переривається')} aria-label={t('Спитати до речі')} disabled={!canSend} onClick={() => void submit(true)}>
                   <MessageCircleQuestion size={17} />
-                  <span>До речі</span>
+                  <span>{t('До речі')}</span>
                 </button>
               )}
-              <button type="button" className="send-btn" title="Додати до поточної задачі" aria-label="Додати до задачі" disabled={!canSend} onClick={() => void submit()}>
+              <button type="button" className="send-btn" title={t('Додати до поточної задачі')} aria-label={t('Додати до задачі')} disabled={!canSend} onClick={() => void submit()}>
                 {busy ? <Loader2 size={18} className="spin" /> : <MessageSquarePlus size={18} />}
               </button>
             </>
           ) : running ? (
-            <button type="button" className="send-btn" title="Зупинити" aria-label="Зупинити" onClick={onStop}>
+            <button type="button" className="send-btn" title={t('Зупинити')} aria-label={t('Зупинити')} onClick={onStop}>
               <Square size={14} fill="currentColor" />
             </button>
           ) : (
-            <button type="button" className="send-btn" title="Надіслати" aria-label="Надіслати" disabled={!canSend} onClick={() => void submit()}>
+            <button type="button" className="send-btn" title={t('Надіслати')} aria-label={t('Надіслати')} disabled={!canSend} onClick={() => void submit()}>
               {busy ? <Loader2 size={18} className="spin" /> : <ArrowUp size={20} strokeWidth={2.4} />}
             </button>
           )}

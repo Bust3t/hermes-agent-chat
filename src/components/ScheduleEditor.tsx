@@ -2,6 +2,7 @@
 import { Globe, Repeat } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { api } from '../api.ts'
+import { t } from '../i18n/index.ts'
 import { DAYS, type Draft, MODES, describeDraft, draftValid, fromDraft } from '../schedule.ts'
 
 type Zone = { timezone: string; configured: boolean }
@@ -35,15 +36,15 @@ function ZoneNote() {
   if (!z.configured) {
     return (
       <div className="sched-zone">
-        <Globe size={14} /> Час за годинником сервера ({z.timezone}). Щоб задачі не зсувались на годину після переходу на літній чи зимовий час,
-        задай <code>timezone: {local}</code> у config.yaml Hermes.
+        <Globe size={14} /> {t('Час за годинником сервера ({zone}). Щоб задачі не зсувались на годину після переходу на літній чи зимовий час, задай', { zone: z.timezone })}{' '}
+        <code>timezone: {local}</code> {t('у config.yaml Hermes.')}
       </div>
     )
   }
   if (canonical(z.timezone) === canonical(local)) return null
   return (
     <div className="sched-zone">
-      <Globe size={14} /> Час за поясом Hermes: {z.timezone}
+      <Globe size={14} /> {t('Час за поясом Hermes: {zone}', { zone: z.timezone })}
     </div>
   )
 }
@@ -68,7 +69,7 @@ export function ScheduleEditor({ value, onChange }: { value: Draft; onChange: (d
         <div className="seg seg-modes">
           {MODES.map((m) => (
             <button key={m.mode} type="button" aria-pressed={value.mode === m.mode} className={value.mode === m.mode ? 'is-on' : ''} onClick={() => switchMode(m.mode)}>
-              {m.label}
+              {t(m.label)}
             </button>
           ))}
         </div>
@@ -84,20 +85,20 @@ export function ScheduleEditor({ value, onChange }: { value: Draft; onChange: (d
                 onChange({ ...value, days: value.days.includes(i) ? value.days.filter((x) => x !== i) : [...value.days, i].sort() })
               }
             >
-              {d}
+              {t(d)}
             </button>
           ))}
         </div>
       )}
       {'time' in value && (
         <label className="field-inline">
-          <span>Час</span>
+          <span>{t('Час')}</span>
           <input type="time" value={value.time} onChange={(e) => onChange({ ...value, time: e.target.value })} />
         </label>
       )}
       {value.mode === 'interval' && (
         <div className="field-inline">
-          <span>Кожні</span>
+          <span>{t('Кожні')}</span>
           <input
             type="number"
             inputMode="numeric"
@@ -114,7 +115,7 @@ export function ScheduleEditor({ value, onChange }: { value: Draft; onChange: (d
               ] as const
             ).map(([u, l]) => (
               <button key={u} type="button" aria-pressed={value.unit === u} className={value.unit === u ? 'is-on' : ''} onClick={() => onChange({ ...value, unit: u })}>
-                {l}
+                {t(l)}
               </button>
             ))}
           </div>
@@ -122,13 +123,13 @@ export function ScheduleEditor({ value, onChange }: { value: Draft; onChange: (d
       )}
       {value.mode === 'once' && (
         <label className="field-inline">
-          <span>Коли</span>
+          <span>{t('Коли')}</span>
           <input type="datetime-local" value={value.at} onChange={(e) => onChange({ ...value, at: e.target.value })} />
         </label>
       )}
       {value.mode === 'cron' && (
         <label className="field-inline">
-          <span>Вираз</span>
+          <span>{t('Вираз')}</span>
           <input className="mono" value={value.expr} placeholder="0 9 * * 1-5" onChange={(e) => onChange({ ...value, expr: e.target.value })} autoCapitalize="off" autoCorrect="off" spellCheck={false} />
         </label>
       )}

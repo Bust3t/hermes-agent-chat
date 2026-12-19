@@ -1,6 +1,7 @@
 import { Check, ExternalLink, Loader2, Plus, RefreshCw, Trash2, Wrench } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { api, unfurl } from '../../api.ts'
+import { t } from '../../i18n/index.ts'
 import { BRAND_ICONS, POPULAR, STATUS_TEXT, isSecretField, matches, pluginSubtitle, pluginTitle } from '../../plugins.ts'
 import { navigateTo, pluginsUrl } from '../../router.ts'
 import { plural } from '../../schedule.ts'
@@ -57,9 +58,9 @@ export function PluginIcon({ plugin, size = 44 }: { plugin: Plugin; size?: numbe
 const dotClass = (p: Plugin) =>
   p.status === 'connected' ? 'is-ok' : p.status === 'failed' ? 'is-bad' : p.status === 'disabled' ? 'is-off' : 'is-wait'
 
-const stateLabel = (p: Plugin) => <span className={`plugin-state ${dotClass(p)}`}>{p.status ? STATUS_TEXT[p.status] : ''}</span>
+const stateLabel = (p: Plugin) => <span className={`plugin-state ${dotClass(p)}`}>{p.status ? t(STATUS_TEXT[p.status]) : ''}</span>
 const addMark = (
-  <span className="plugin-add" aria-label="Підключити">
+  <span className="plugin-add" aria-label={t('Підключити')}>
     <Plus size={22} />
   </span>
 )
@@ -109,24 +110,22 @@ export function ServicesTab({ q, id, open, close, version }: TabProps) {
       <LoadState loading={!list} error={error} retry={() => void reload()} />
       {found ? (
         found.length ? (
-          section(`Знайдено ${found.length}`, found)
+          section(t('Знайдено {n}', { n: found.length }), found)
         ) : (
-          <Empty>Нічого не знайшлося. Свій MCP-сервер можна додати в config.yaml Hermes.</Empty>
+          <Empty>{t('Нічого не знайшлося. Свій MCP-сервер можна додати в config.yaml Hermes.')}</Empty>
         )
       ) : (
         list && (
           <>
             {groups.installed.length > 0 && (
               <section className="jobs-section">
-                <h2>
-                  Підключені · працює {working} з {groups.installed.length}
-                </h2>
+                <h2>{t('Підключені · працює {n} з {m}', { n: working, m: groups.installed.length })}</h2>
                 <div className="plugin-tiles">
                   {groups.installed.map((p) => (
                     <button key={p.name} type="button" className="plugin-tile" onClick={() => open(p.name)} title={pluginTitle(p.name)}>
                       <span className="plugin-tile-icon">
                         <PluginIcon plugin={p} size={56} />
-                        <span className={`plugin-dot ${dotClass(p)}`} aria-label={p.status ? STATUS_TEXT[p.status] : undefined} />
+                        <span className={`plugin-dot ${dotClass(p)}`} aria-label={p.status ? t(STATUS_TEXT[p.status]) : undefined} />
                       </span>
                       <span className="plugin-tile-name">{pluginTitle(p.name)}</span>
                     </button>
@@ -134,9 +133,9 @@ export function ServicesTab({ q, id, open, close, version }: TabProps) {
                 </div>
               </section>
             )}
-            {section('Популярні', groups.popular)}
-            {section('Без входу', groups.free)}
-            {section('Усі', groups.other)}
+            {section(t('Популярні'), groups.popular)}
+            {section(t('Без входу'), groups.free)}
+            {section(t('Усі'), groups.other)}
           </>
         )
       )}
@@ -179,26 +178,26 @@ function PluginSheet({ plugin: p, onClose, reload }: { plugin: Plugin; onClose: 
     run('auth', async () => {
       setTest(null)
       const f = await api.startPluginAuth(p.name)
-      if (f.status === 'error') throw new Error(f.error || 'Hermes не зміг почати вхід')
+      if (f.status === 'error') throw new Error(f.error || t('Hermes не зміг почати вхід'))
       setFlow(f)
     })
 
   const install = () =>
     run('install', async () => {
       const r = await api.installPlugin(p.name, env)
-      setNote(RELOAD_NOTE[r.reload])
+      setNote(t(RELOAD_NOTE[r.reload]))
       await reload()
       if (p.auth === 'oauth') {
         const f = await api.startPluginAuth(p.name)
-        if (f.status === 'error') throw new Error(f.error || 'Hermes не зміг почати вхід')
+        if (f.status === 'error') throw new Error(f.error || t('Hermes не зміг почати вхід'))
         setFlow(f)
-      } else setNote(`${title} підключено. ${RELOAD_NOTE[r.reload]}`.trim())
+      } else setNote(t('{name} підключено. {note}', { name: title, note: RELOAD_NOTE[r.reload] }).trim())
     })
 
   const toggle = (on: boolean) =>
     run('toggle', async () => {
       const r = await api.setPluginEnabled(p.name, on)
-      setNote(RELOAD_NOTE[r.reload])
+      setNote(t(RELOAD_NOTE[r.reload]))
       await reload()
     })
 
@@ -221,13 +220,13 @@ function PluginSheet({ plugin: p, onClose, reload }: { plugin: Plugin; onClose: 
   const pending = flow && (flow.status === 'starting' || flow.status === 'authorization_required') ? flow.id : null
   useEffect(() => {
     if (!pending) return
-    const t = setInterval(() => {
+    const timer = setInterval(() => {
       api
         .pluginFlow(pending)
         .then((f) => {
           setFlow(f)
           if (f.status === 'approved') {
-            setNote(`Готово: ${title} підключено.`)
+            setNote(t('Готово: {name} підключено.', { name: title }))
             void reload()
           }
         })
@@ -236,7 +235,7 @@ function PluginSheet({ plugin: p, onClose, reload }: { plugin: Plugin; onClose: 
           setErr(message(e))
         })
     }, 2000)
-    return () => clearInterval(t)
+    return () => clearInterval(timer)
   }, [pending, title, reload])
   const pendingRef = useRef(pending)
   pendingRef.current = pending
@@ -247,15 +246,15 @@ function PluginSheet({ plugin: p, onClose, reload }: { plugin: Plugin; onClose: 
   const needsLogin = p.installed && p.auth === 'oauth' && (p.status === 'needs_auth' || p.status === 'failed' || test?.needsAuth)
 
   return (
-    <Sheet title={title} label={`Плагін ${title}`} className="plugin-sheet" onClose={onClose}>
+    <Sheet title={title} label={t('Плагін {name}', { name: title })} className="plugin-sheet" onClose={onClose}>
       <div className="plugin-head">
         <PluginIcon plugin={p} size={64} />
         <div>
           <Translatable text={pluginSubtitle(p)} className="plugin-head-sub" />
           {p.installed && p.status && (
             <span className={`plugin-state ${dotClass(p)}`}>
-              {STATUS_TEXT[p.status]}
-              {p.tools ? ` · ${p.tools} ${plural(p.tools, 'інструмент', 'інструменти', 'інструментів')}` : ''}
+              {t(STATUS_TEXT[p.status])}
+              {p.tools ? ` · ${p.tools} ${plural(p.tools, t('інструмент'), t('інструменти'), t('інструментів'))}` : ''}
             </span>
           )}
         </div>
@@ -263,7 +262,7 @@ function PluginSheet({ plugin: p, onClose, reload }: { plugin: Plugin; onClose: 
 
       {p.docs && (
         <a className="plugin-docs" href={p.docs} target="_blank" rel="noreferrer">
-          <ExternalLink size={15} /> Про цей сервер
+          <ExternalLink size={15} /> {t('Про цей сервер')}
         </a>
       )}
 
@@ -271,8 +270,8 @@ function PluginSheet({ plugin: p, onClose, reload }: { plugin: Plugin; onClose: 
         <div className="form-card">
           <p className="sheet-lead">
             {p.auth === 'oauth'
-              ? `Hermes відкриє сторінку ${title}, де ти дозволиш доступ. Пароль від сервісу Hermes не бачить.`
-              : 'Входити нікуди не треба: Hermes одразу зможе ним користуватися.'}
+              ? t('Hermes відкриє сторінку {name}, де ти дозволиш доступ. Пароль від сервісу Hermes не бачить.', { name: title })
+              : t('Входити нікуди не треба: Hermes одразу зможе ним користуватися.')}
           </p>
           {p.env.map((v) => (
             <label key={v.name} className="field">
@@ -287,7 +286,7 @@ function PluginSheet({ plugin: p, onClose, reload }: { plugin: Plugin; onClose: 
           ))}
           <button type="button" className="btn btn-primary btn-wide" disabled={!!busy || missing} onClick={() => void install()}>
             {busy === 'install' ? <Loader2 size={16} className="spin" /> : <Plus size={16} />}
-            Підключити
+            {t('Підключити')}
           </button>
         </div>
       )}
@@ -296,17 +295,17 @@ function PluginSheet({ plugin: p, onClose, reload }: { plugin: Plugin; onClose: 
         <div className="form-card plugin-auth">
           {flow.status === 'error' ? (
             <>
-              <p className="sheet-lead">Вхід не вдався: {flow.error || 'невідома помилка'}</p>
+              <p className="sheet-lead">{t('Вхід не вдався: {error}', { error: flow.error || t('невідома помилка') })}</p>
               <button type="button" className="btn" onClick={() => void startAuth()}>
-                <RefreshCw size={16} /> Спробувати ще
+                <RefreshCw size={16} /> {t('Спробувати ще')}
               </button>
             </>
           ) : (
             <>
-              <p className="sheet-lead">Увійди в {title} і дозволь доступ. Ця картка сама побачить, коли все готово.</p>
+              <p className="sheet-lead">{t('Увійди в {name} і дозволь доступ. Ця картка сама побачить, коли все готово.', { name: title })}</p>
               {flow.url ? (
                 <a className="btn btn-primary btn-wide" href={flow.url} target="_blank" rel="noreferrer">
-                  <ExternalLink size={16} /> Відкрити {title}
+                  <ExternalLink size={16} /> {t('Відкрити {name}', { name: title })}
                 </a>
               ) : (
                 <div className="jobs-loading">
@@ -316,13 +315,15 @@ function PluginSheet({ plugin: p, onClose, reload }: { plugin: Plugin; onClose: 
               {flow.loopback && (
                 <div className="plugin-paste">
                   <p className="field-hint">
-                    Після входу {title} перекине на адресу 127.0.0.1, яка відкривається лише на комп’ютері з Hermes. Якщо побачиш помилку
-                    «сторінка недоступна», скопіюй адресу тієї сторінки й встав сюди.
+                    {t(
+                      'Після входу {name} перекине на адресу 127.0.0.1, яка відкривається лише на комп’ютері з Hermes. Якщо побачиш помилку «сторінка недоступна», скопіюй адресу тієї сторінки й встав сюди.',
+                      { name: title },
+                    )}
                   </p>
                   <div className="field-inline">
                     <input placeholder="http://127.0.0.1:…/callback?code=…" value={pasted} onChange={(e) => setPasted(e.target.value)} />
                     <button type="button" className="btn" disabled={!pasted.trim() || !!busy} onClick={() => void finish()}>
-                      {busy === 'paste' ? <Loader2 size={16} className="spin" /> : 'Готово'}
+                      {busy === 'paste' ? <Loader2 size={16} className="spin" /> : t('Готово')}
                     </button>
                   </div>
                 </div>
@@ -337,22 +338,22 @@ function PluginSheet({ plugin: p, onClose, reload }: { plugin: Plugin; onClose: 
           {needsLogin && !flow && (
             <button type="button" className="btn btn-primary btn-wide" disabled={!!busy || !canEdit} onClick={() => void startAuth()}>
               {busy === 'auth' ? <Loader2 size={16} className="spin" /> : <ExternalLink size={16} />}
-              Увійти в {title}
+              {t('Увійти в {name}', { name: title })}
             </button>
           )}
           <div className="job-sheet-row">
             <Wrench size={18} />
             <span>
-              <b>Hermes користується</b>
-              <small>{p.enabled ? 'Інструменти доступні в розмовах і задачах' : 'Вимкнено: Hermes його не бачить'}</small>
+              <b>{t('Hermes користується')}</b>
+              <small>{p.enabled ? t('Інструменти доступні в розмовах і задачах') : t('Вимкнено: Hermes його не бачить')}</small>
             </span>
-            <Switch on={p.enabled} busy={busy === 'toggle'} disabled={!canEdit || (!!busy && busy !== 'toggle')} label="Увімкнено" onChange={(v) => void toggle(v)} />
+            <Switch on={p.enabled} busy={busy === 'toggle'} disabled={!canEdit || (!!busy && busy !== 'toggle')} label={t('Увімкнено')} onChange={(v) => void toggle(v)} />
           </div>
           {p.fromPlugin && (
             <p className="field-hint">
-              Сервер приходить із плагіна «{p.fromPlugin}» у ~/.hermes/plugins: вмикати й прибирати його треба там.{' '}
+              {t('Сервер приходить із плагіна «{name}» у ~/.hermes/plugins: вмикати й прибирати його треба там.', { name: p.fromPlugin })}{' '}
               <a href={pluginsUrl('extensions', p.fromPlugin)} onClick={(e) => (e.preventDefault(), navigateTo(pluginsUrl('extensions', p.fromPlugin!)))}>
-                Відкрити в розширеннях
+                {t('Відкрити в розширеннях')}
               </a>
             </p>
           )}
@@ -360,7 +361,7 @@ function PluginSheet({ plugin: p, onClose, reload }: { plugin: Plugin; onClose: 
           <div className="plugin-actions">
             <button type="button" className="btn" disabled={!!busy || !p.enabled} onClick={() => void check()}>
               {busy === 'test' ? <Loader2 size={16} className="spin" /> : <Check size={16} />}
-              Перевірити
+              {t('Перевірити')}
             </button>
           </div>
           {test && (
@@ -368,7 +369,7 @@ function PluginSheet({ plugin: p, onClose, reload }: { plugin: Plugin; onClose: 
               {test.ok ? (
                 <>
                   <span className="field-label">
-                    Що вміє · {test.tools.length} {plural(test.tools.length, 'інструмент', 'інструменти', 'інструментів')}
+                    {t('Що вміє · {n} {word}', { n: test.tools.length, word: plural(test.tools.length, t('інструмент'), t('інструменти'), t('інструментів')) })}
                   </span>
                   <ul>
                     {test.tools.map((t) => (
@@ -389,22 +390,22 @@ function PluginSheet({ plugin: p, onClose, reload }: { plugin: Plugin; onClose: 
             canEdit &&
             (confirm ? (
               <div className="confirm">
-                <span>Відключити {title}? Hermes перестане ним користуватися.</span>
+                <span>{t('Відключити {name}? Hermes перестане ним користуватися.', { name: title })}</span>
                 <div>
                   <button type="button" className="btn" onClick={() => setConfirm(false)}>
-                    Скасувати
+                    {t('Скасувати')}
                   </button>
                   <button type="button" className="btn btn-danger-solid" disabled={busy === 'remove'} onClick={() => void remove()}>
-                    {busy === 'remove' ? <Loader2 size={16} className="spin" /> : 'Відключити'}
+                    {busy === 'remove' ? <Loader2 size={16} className="spin" /> : t('Відключити')}
                   </button>
                 </div>
               </div>
             ) : (
               <button type="button" className="job-sheet-delete" onClick={() => setConfirm(true)}>
-                <Trash2 size={16} /> Відключити
+                <Trash2 size={16} /> {t('Відключити')}
               </button>
             ))}
-          {!p.catalog && <p className="field-hint">Свій сервер із config.yaml Hermes: тут його можна вимкнути, а прибрати — лише в конфігу.</p>}
+          {!p.catalog && <p className="field-hint">{t('Свій сервер із config.yaml Hermes: тут його можна вимкнути, а прибрати — лише в конфігу.')}</p>}
         </>
       )}
 

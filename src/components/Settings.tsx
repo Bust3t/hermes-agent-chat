@@ -31,6 +31,7 @@ import { useEscapeLayer } from './ui/layers.ts'
 import { Switch } from './ui/Switch.tsx'
 import { api } from '../api.ts'
 import { formatSize } from '../fileKind.ts'
+import { t } from '../i18n/index.ts'
 import { TEXT_SIZES, type Theme, setPrefs, usePrefs } from '../prefs.ts'
 import { plural, relative } from '../schedule.ts'
 import type { ChatPrefs, ModelOptions, SettingsInfo, ShareListItem, StorageInfo } from '../shared.ts'
@@ -108,16 +109,22 @@ const THEMES: { id: Theme; label: string; Icon: LucideIcon }[] = [
   { id: 'dark', label: 'Темна', Icon: Moon },
 ]
 
+const LANGUAGES: { id: 'auto' | 'uk' | 'en'; label: string }[] = [
+  { id: 'auto', label: 'Автоматично' },
+  { id: 'uk', label: 'Українська' },
+  { id: 'en', label: 'English' },
+]
+
 function Appearance() {
   const prefs = usePrefs()
   const coarse = matchMedia('(pointer: coarse)').matches
   return (
     <>
-      <Group title="Тема">
+      <Group title={t('Тема')}>
         <div className="theme-tiles">
-          {THEMES.map((t) => (
-            <button key={t.id} type="button" className={`theme-tile ${prefs.theme === t.id ? 'is-on' : ''}`} onClick={() => setPrefs({ theme: t.id })}>
-              <span className={`theme-preview is-${t.id}`}>
+          {THEMES.map((item) => (
+            <button key={item.id} type="button" className={`theme-tile ${prefs.theme === item.id ? 'is-on' : ''}`} onClick={() => setPrefs({ theme: item.id })}>
+              <span className={`theme-preview is-${item.id}`}>
                 <span className="tp-side" />
                 <span className="tp-main">
                   <span className="tp-bubble" />
@@ -126,55 +133,65 @@ function Appearance() {
                 </span>
               </span>
               <span className="theme-label">
-                <t.Icon size={15} />
-                {t.label}
+                <item.Icon size={15} />
+                {t(item.label)}
               </span>
             </button>
           ))}
         </div>
       </Group>
 
-      <Group title="Розмір тексту" foot="Змінює текст повідомлень, бази знань і поля вводу на цьому пристрої.">
+      <Group title={t('Мова')}>
+        <div className="theme-tiles">
+          {LANGUAGES.map((l) => (
+            <button key={l.id} type="button" className={`theme-tile ${prefs.lang === l.id ? 'is-on' : ''}`} onClick={() => setPrefs({ lang: l.id })}>
+              <span className="theme-label">{t(l.label)}</span>
+            </button>
+          ))}
+        </div>
+      </Group>
+
+      <Group title={t('Розмір тексту')} foot={t('Змінює текст повідомлень, бази знань і поля вводу на цьому пристрої.')}>
         <div className="text-size">
-          <div className="text-size-steps" role="radiogroup" aria-label="Розмір тексту">
+          <div className="text-size-steps" role="radiogroup" aria-label={t('Розмір тексту')}>
             {TEXT_SIZES.map((s, i) => (
               <button
                 key={s.label}
                 type="button"
                 role="radio"
                 aria-checked={prefs.textSize === i}
-                aria-label={s.label}
+                aria-label={t(s.label)}
                 className={`text-size-step ${prefs.textSize === i ? 'is-on' : ''}`}
                 style={{ fontSize: `${13 + i * 2.5}px` }}
                 onClick={() => setPrefs({ textSize: i })}
               >
-                А
+                {t('А')}
               </button>
             ))}
           </div>
           <div className="text-size-preview" style={{ fontSize: `calc(1rem * ${TEXT_SIZES[prefs.textSize]?.scale ?? 1})` }}>
-            <span className="tsp-bubble">Привіт! Як тобі такий розмір?</span>
-            <span className="tsp-answer">Так виглядатимуть відповіді Hermes. {TEXT_SIZES[prefs.textSize]?.label} розмір.</span>
+            <span className="tsp-bubble">{t('Привіт! Як тобі такий розмір?')}</span>
+            <span className="tsp-answer">{t('Так виглядатимуть відповіді Hermes. {label} розмір.', { label: t(TEXT_SIZES[prefs.textSize]?.label ?? '') })}</span>
           </div>
         </div>
       </Group>
 
-      <Group title="Чат">
+      <Group title={t('Чат')}>
         {!coarse && (
           <ToggleRow
-            title="Enter надсилає"
-            hint={prefs.enterSends ? 'Shift+Enter — новий рядок' : 'Надсилає ⌘+Enter, Enter — новий рядок'}
+            title={t('Enter надсилає')}
+            hint={prefs.enterSends ? t('Shift+Enter — новий рядок') : t('Надсилає ⌘+Enter, Enter — новий рядок')}
             value={prefs.enterSends}
             onChange={(v) => setPrefs({ enterSends: v })}
           />
         )}
         <ToggleRow
-          title="Показувати хід роботи"
-          hint="Кроки Hermes лишаються розгорнутими і після відповіді"
+          title={t('Показувати хід роботи')}
+          hint={t('Кроки Hermes лишаються розгорнутими і після відповіді')}
           value={prefs.expandActivity}
           onChange={(v) => setPrefs({ expandActivity: v })}
         />
-        <ToggleRow title="Модель і токени під відповіддю" value={prefs.showMeta} onChange={(v) => setPrefs({ showMeta: v })} />
+        <ToggleRow title={t('Модель і токени під відповіддю')} value={prefs.showMeta} onChange={(v) => setPrefs({ showMeta: v })} />
       </Group>
     </>
   )
@@ -189,38 +206,38 @@ function Chats({ prefs, models, onChange }: { prefs: ChatPrefs; models: ModelOpt
   const dirty = draft.trim() !== prefs.instructions
   return (
     <>
-      <Group title="Режим за замовчуванням" foot="У кожному чаті режим можна змінити в полі вводу або через Shift+Tab.">
+      <Group title={t('Режим за замовчуванням')} foot={t('У кожному чаті режим можна змінити в полі вводу або через Shift+Tab.')}>
         {MODES.map((m) => (
           <button key={m.mode} type="button" className="set-row is-button" onClick={() => onChange({ defaultMode: m.mode })}>
             <span className={`set-row-icon mode-ico is-${m.mode}`}>
               <m.Icon size={18} />
             </span>
             <span className="set-row-text">
-              <span className="set-row-title">{m.label}</span>
-              <span className="set-row-hint">{m.hint}</span>
+              <span className="set-row-title">{t(m.label)}</span>
+              <span className="set-row-hint">{t(m.hint)}</span>
             </span>
             {prefs.defaultMode === m.mode && <Check size={18} className="set-check" />}
           </button>
         ))}
       </Group>
 
-      <Group title="Модель і зусилля" foot="«Авто» бере модель і зусилля з налаштувань Hermes. Інших каналів Hermes це не стосується.">
+      <Group title={t('Модель і зусилля')} foot={t('«Авто» бере модель і зусилля з налаштувань Hermes. Інших каналів Hermes це не стосується.')}>
         <div className="set-row set-model">
           <span className="set-row-text">
-            <span className="set-row-title">Для нових чатів</span>
-            <span className="set-row-hint">{prefs.defaultModel?.model ? prettyModel(prefs.defaultModel.model) : `Як у Hermes${models ? ` · ${prettyModel(models.current.model)}` : ''}`}</span>
+            <span className="set-row-title">{t('Для нових чатів')}</span>
+            <span className="set-row-hint">{prefs.defaultModel?.model ? prettyModel(prefs.defaultModel.model) : `${t('Як у Hermes')}${models ? ` · ${prettyModel(models.current.model)}` : ''}`}</span>
           </span>
           <ModelPicker value={prefs.defaultModel} options={models} onChange={(v) => onChange({ defaultModel: v })} narrow={matchMedia('(max-width: 768px)').matches} />
         </div>
       </Group>
 
-      <Group title="Особисті інструкції" foot="Додаються до кожного запиту з цього чату. Інші канали Hermes і задачі за розкладом не зачіпають.">
+      <Group title={t('Особисті інструкції')} foot={t('Додаються до кожного запиту з цього чату. Інші канали Hermes і задачі за розкладом не зачіпають.')}>
         <div className="set-instructions">
           <textarea
             value={draft}
             maxLength={4000}
             rows={5}
-            placeholder={'Наприклад: відповідай коротко, без вступів.\nТаблиці краще за довгі списки.\nЗвертайся на «ти».'}
+            placeholder={t('Наприклад: відповідай коротко, без вступів.\nТаблиці краще за довгі списки.\nЗвертайся на «ти».')}
             onChange={(e) => {
               setDraft(e.target.value)
               setSaved(false)
@@ -243,7 +260,7 @@ function Chats({ prefs, models, onChange }: { prefs: ChatPrefs; models: ModelOpt
                 setSaved(true)
               }}
             >
-              {saved && !dirty ? 'Збережено' : 'Зберегти'}
+              {saved && !dirty ? t('Збережено') : t('Зберегти')}
             </button>
           </div>
         </div>
@@ -251,8 +268,8 @@ function Chats({ prefs, models, onChange }: { prefs: ChatPrefs; models: ModelOpt
 
       <Group>
         <ToggleRow
-          title="Автоматичні назви чатів"
-          hint={prefs.autoTitles ? 'Hermes придумує назву після перших повідомлень' : 'Назва — початок першого повідомлення'}
+          title={t('Автоматичні назви чатів')}
+          hint={prefs.autoTitles ? t('Hermes придумує назву після перших повідомлень') : t('Назва — початок першого повідомлення')}
           value={prefs.autoTitles}
           onChange={(v) => onChange({ autoTitles: v })}
         />
@@ -267,36 +284,36 @@ function Hermes({ info, models, onJobs }: { info: SettingsInfo | null; models: M
   const dot = (ok: boolean | undefined) => <span className={`status-dot ${ok ? 'is-ok' : ok === false ? 'is-bad' : ''}`} />
   return (
     <>
-      <Group title="Стан">
+      <Group title={t('Стан')}>
         <div className="set-row">
           <span className="set-row-text">
-            <span className="set-row-title">Зв’язок з Hermes</span>
+            <span className="set-row-title">{t('Зв’язок з Hermes')}</span>
           </span>
           <span className="set-value">
             {dot(info?.about.hermes)}
-            {!info ? '…' : info.about.hermes ? 'На зв’язку' : 'Немає зв’язку'}
+            {!info ? '…' : info.about.hermes ? t('На зв’язку') : t('Немає зв’язку')}
           </span>
         </div>
         <div className="set-row">
           <span className="set-row-text">
-            <span className="set-row-title">Модель Hermes</span>
+            <span className="set-row-title">{t('Модель Hermes')}</span>
           </span>
           <span className="set-value">{models ? `${prettyModel(models.current.model)} · ${models.current.provider}` : '…'}</span>
         </div>
         {info?.about.vault != null && (
           <div className="set-row">
             <span className="set-row-text">
-              <span className="set-row-title">База знань</span>
+              <span className="set-row-title">{t('База знань')}</span>
             </span>
             <span className="set-value">
               {dot(info.about.vault)}
-              {info.about.vault ? 'Підключена' : 'Недоступна'}
+              {info.about.vault ? t('Підключена') : t('Недоступна')}
             </span>
           </div>
         )}
       </Group>
-      <Group foot="Задачі зазвичай живуть у своїх чатах. Тут — усі разом, зокрема ті, що пишуть в інші канали Hermes, і службові скрипти.">
-        <NavRow Icon={CalendarClock} title="Усі задачі за розкладом" onClick={onJobs} />
+      <Group foot={t('Задачі зазвичай живуть у своїх чатах. Тут — усі разом, зокрема ті, що пишуть в інші канали Hermes, і службові скрипти.')}>
+        <NavRow Icon={CalendarClock} title={t('Усі задачі за розкладом')} onClick={onJobs} />
       </Group>
     </>
   )
@@ -312,11 +329,11 @@ function Account({ username, onNotifications, onSecurity, onLogout }: { username
         <span className="set-user-name">{username}</span>
       </div>
       <Group>
-        <NavRow Icon={Bell} title="Сповіщення" hint="Відповіді, запити на дозвіл, задачі за розкладом" onClick={onNotifications} />
-        <NavRow Icon={ShieldCheck} title="Вхід і безпека" hint="Ключі доступу, пароль, пристрої" onClick={onSecurity} />
+        <NavRow Icon={Bell} title={t('Сповіщення')} hint={t('Відповіді, запити на дозвіл, задачі за розкладом')} onClick={onNotifications} />
+        <NavRow Icon={ShieldCheck} title={t('Вхід і безпека')} hint={t('Ключі доступу, пароль, пристрої')} onClick={onSecurity} />
       </Group>
       <Group>
-        <NavRow Icon={LogOut} title="Вийти" danger onClick={onLogout} />
+        <NavRow Icon={LogOut} title={t('Вийти')} danger onClick={onLogout} />
       </Group>
     </>
   )
@@ -339,11 +356,11 @@ function Data({ onDeletedAll }: { onDeletedAll: () => void }) {
 
   return (
     <>
-      <Group title="Посилання, якими ти поділився" foot={shares?.length ? 'Видалене посилання одразу перестає працювати.' : undefined}>
+      <Group title={t('Посилання, якими ти поділився')} foot={shares?.length ? t('Видалене посилання одразу перестає працювати.') : undefined}>
         {!shares ? (
-          <div className="set-row set-muted">Завантажую…</div>
+          <div className="set-row set-muted">{t('Завантажую…')}</div>
         ) : !shares.length ? (
-          <div className="set-row set-muted">Поки що немає. Поділитися чатом можна кнопкою вгорі чату.</div>
+          <div className="set-row set-muted">{t('Поки що немає. Поділитися чатом можна кнопкою вгорі чату.')}</div>
         ) : (
           shares.map((s) => (
             <div key={s.chatId} className="set-row">
@@ -352,13 +369,13 @@ function Data({ onDeletedAll }: { onDeletedAll: () => void }) {
               </span>
               <span className="set-row-text">
                 <span className="set-row-title">{s.title}</span>
-                <span className="set-row-hint">оновлено {relative(s.updatedAt)}</span>
+                <span className="set-row-hint">{t('оновлено {when}', { when: relative(s.updatedAt) })}</span>
               </span>
               <button
                 type="button"
                 className="icon-btn round"
-                aria-label="Копіювати посилання"
-                title="Копіювати посилання"
+                aria-label={t('Копіювати посилання')}
+                title={t('Копіювати посилання')}
                 onClick={() =>
                   void navigator.clipboard.writeText(s.url).then(() => {
                     setCopied(s.chatId)
@@ -371,8 +388,8 @@ function Data({ onDeletedAll }: { onDeletedAll: () => void }) {
               <button
                 type="button"
                 className="icon-btn round danger-icon"
-                aria-label="Видалити посилання"
-                title="Видалити посилання"
+                aria-label={t('Видалити посилання')}
+                title={t('Видалити посилання')}
                 onClick={() =>
                   void api
                     .deleteShare(s.chatId)
@@ -387,24 +404,24 @@ function Data({ onDeletedAll }: { onDeletedAll: () => void }) {
         )}
       </Group>
 
-      <Group title="Місце на сервері">
+      <Group title={t('Місце на сервері')}>
         <div className="set-row">
           <span className="set-row-text">
-            <span className="set-row-title">Файли в чатах</span>
-            {storage && storage.macFiles > 0 && <span className="set-row-hint">Ще {storage.macFiles} {plural(storage.macFiles, 'файл відкривається', 'файли відкриваються', 'файлів відкриваються')} прямо з диска</span>}
+            <span className="set-row-title">{t('Файли в чатах')}</span>
+            {storage && storage.macFiles > 0 && <span className="set-row-hint">{t('Ще {n} {form} прямо з диска', { n: storage.macFiles, form: plural(storage.macFiles, t('файл відкривається'), t('файли відкриваються'), t('файлів відкриваються')) })}</span>}
           </span>
           <span className="set-value">{storage ? `${storage.files} · ${formatSize(storage.bytes)}` : '…'}</span>
         </div>
         <div className="set-row">
           <span className="set-row-text">
-            <span className="set-row-title">Історія чатів</span>
+            <span className="set-row-title">{t('Історія чатів')}</span>
           </span>
           <span className="set-value">{storage ? formatSize(storage.dbBytes) : '…'}</span>
         </div>
         <div className="set-row">
           <span className="set-row-text">
-            <span className="set-row-title">Картки посилань</span>
-            <span className="set-row-hint">Збережені заголовки й картинки сторінок</span>
+            <span className="set-row-title">{t('Картки посилань')}</span>
+            <span className="set-row-hint">{t('Збережені заголовки й картинки сторінок')}</span>
           </span>
           <button
             type="button"
@@ -419,21 +436,21 @@ function Data({ onDeletedAll }: { onDeletedAll: () => void }) {
                 .finally(() => setBusy(''))
             }}
           >
-            {storage?.linkCache ? `Очистити (${storage.linkCache})` : 'Порожньо'}
+            {storage?.linkCache ? t('Очистити ({n})', { n: storage.linkCache }) : t('Порожньо')}
           </button>
         </div>
       </Group>
 
-      <Group foot="Усі чати одним файлом Markdown: хто що написав і назви прикріплених файлів.">
-        <NavRow Icon={FileDown} title="Експортувати всі чати" hint="Файл .md з усіма розмовами" href="/api/export" />
+      <Group foot={t('Усі чати одним файлом Markdown: хто що написав і назви прикріплених файлів.')}>
+        <NavRow Icon={FileDown} title={t('Експортувати всі чати')} hint={t('Файл .md з усіма розмовами')} href="/api/export" />
       </Group>
 
       <Group>
         {confirm ? (
           <div className="set-row set-danger-confirm">
             <span className="set-row-text">
-              <span className="set-row-title">Видалити всі чати назавжди?</span>
-              <span className="set-row-hint">Разом із файлами, сесіями Hermes і посиланнями. Відновити не вийде.</span>
+              <span className="set-row-title">{t('Видалити всі чати назавжди?')}</span>
+              <span className="set-row-hint">{t('Разом із файлами, сесіями Hermes і посиланнями. Відновити не вийде.')}</span>
             </span>
             <span className="set-confirm-actions">
               <button
@@ -445,7 +462,7 @@ function Data({ onDeletedAll }: { onDeletedAll: () => void }) {
                   api
                     .deleteAllChats()
                     .then((r) => {
-                      setMsg(`Видалено чатів: ${r.deleted}`)
+                      setMsg(t('Видалено чатів: {n}', { n: r.deleted }))
                       setConfirm(false)
                       setShares([])
                       onDeletedAll()
@@ -455,15 +472,15 @@ function Data({ onDeletedAll }: { onDeletedAll: () => void }) {
                     .finally(() => setBusy(''))
                 }}
               >
-                {busy === 'all' ? <Loader2 size={16} className="spin" /> : 'Видалити все'}
+                {busy === 'all' ? <Loader2 size={16} className="spin" /> : t('Видалити все')}
               </button>
-              <button type="button" className="icon-btn round" aria-label="Скасувати" onClick={() => setConfirm(false)}>
+              <button type="button" className="icon-btn round" aria-label={t('Скасувати')} onClick={() => setConfirm(false)}>
                 <X size={16} />
               </button>
             </span>
           </div>
         ) : (
-          <NavRow Icon={Trash2} title="Видалити всі чати" danger onClick={() => setConfirm(true)} />
+          <NavRow Icon={Trash2} title={t('Видалити всі чати')} danger onClick={() => setConfirm(true)} />
         )}
       </Group>
       {msg && <div className="notif-msg">{msg}</div>}
@@ -478,7 +495,7 @@ function About({ info }: { info: SettingsInfo | null }) {
     <Group>
       <div className="set-row">
         <span className="set-row-text">
-          <span className="set-row-title">Версія</span>
+          <span className="set-row-title">{t('Версія')}</span>
         </span>
         <span className="set-value mono">{info?.about.version ?? '…'}</span>
       </div>
@@ -550,18 +567,18 @@ export function Settings(p: Props) {
   // Телефон: увесь екран, розділи один під одним. Комп'ютер: вікно з розділами ліворуч.
   if (p.narrow) {
     return createPortal(
-      <div className="settings-page" role="dialog" aria-modal="true" aria-label="Налаштування">
+      <div className="settings-page" role="dialog" aria-modal="true" aria-label={t('Налаштування')}>
         <header className="settings-top">
-          <button type="button" className="icon-btn round" aria-label="Назад" onClick={p.onClose}>
+          <button type="button" className="icon-btn round" aria-label={t('Назад')} onClick={p.onClose}>
             <ChevronLeft size={22} />
           </button>
-          <h2>Налаштування</h2>
+          <h2>{t('Налаштування')}</h2>
           <span style={{ width: 40 }} />
         </header>
         <div className="settings-scroll">
           {(['account', 'appearance', 'chats', 'hermes', 'data', 'about'] as SectionId[]).map((id) => (
             <div key={id} className="settings-section">
-              <h2 className="settings-section-title">{SECTIONS.find((s) => s.id === id)!.label}</h2>
+              <h2 className="settings-section-title">{t(SECTIONS.find((s) => s.id === id)!.label)}</h2>
               {render(id)}
             </div>
           ))}
@@ -574,22 +591,22 @@ export function Settings(p: Props) {
 
   return createPortal(
     <div className="settings-backdrop" onClick={p.onClose}>
-      <div className="settings-modal" role="dialog" aria-modal="true" aria-label="Налаштування" onClick={(e) => e.stopPropagation()}>
+      <div className="settings-modal" role="dialog" aria-modal="true" aria-label={t('Налаштування')} onClick={(e) => e.stopPropagation()}>
         <nav className="settings-nav">
           <div className="settings-nav-head">
-            <button type="button" className="icon-btn round" aria-label="Закрити" onClick={p.onClose}>
+            <button type="button" className="icon-btn round" aria-label={t('Закрити')} onClick={p.onClose}>
               <X size={20} />
             </button>
           </div>
           {SECTIONS.map((s) => (
             <button key={s.id} type="button" className={`settings-nav-item ${section === s.id ? 'is-on' : ''}`} onClick={() => setSection(s.id)}>
               <s.Icon size={18} />
-              {s.label}
+              {t(s.label)}
             </button>
           ))}
         </nav>
         <div className="settings-body">
-          <h2 className="settings-body-title">{SECTIONS.find((s) => s.id === section)!.label}</h2>
+          <h2 className="settings-body-title">{t(SECTIONS.find((s) => s.id === section)!.label)}</h2>
           {render(section)}
           {err && <div className="notif-msg">{err}</div>}
         </div>

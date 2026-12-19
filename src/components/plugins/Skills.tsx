@@ -1,6 +1,7 @@
 import { Loader2, Sparkles, Trash2 } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { api } from '../../api.ts'
+import { t } from '../../i18n/index.ts'
 import { pluginTitle } from '../../plugins.ts'
 import { plural } from '../../schedule.ts'
 import type { Skill } from '../../shared.ts'
@@ -19,7 +20,7 @@ const PROVENANCE: Record<NonNullable<Skill['provenance']>, string> = {
 const TRUST: Record<NonNullable<Skill['trust']>, string> = { builtin: 'Від Hermes', trusted: 'Перевірене джерело', community: 'Спільнота' }
 
 /** «autonomous-ai-agents» → «Autonomous ai agents». */
-const categoryLabel = (c: string) => (c ? c.charAt(0).toUpperCase() + c.slice(1).replace(/[-_]+/g, ' ') : 'Інше')
+const categoryLabel = (c: string) => (c ? c.charAt(0).toUpperCase() + c.slice(1).replace(/[-_]+/g, ' ') : t('Інше'))
 
 const matches = (s: Skill, q: string) => {
   const t = q.trim().toLowerCase()
@@ -28,7 +29,7 @@ const matches = (s: Skill, q: string) => {
 
 /** Звідки навичка: для чужих джерел ще й назва джерела — однакові назви з різних каталогів трапляються часто. */
 const subtitle = (s: Skill) => {
-  const from = s.provenance ? PROVENANCE[s.provenance] : s.trust ? TRUST[s.trust] : ''
+  const from = s.provenance ? t(PROVENANCE[s.provenance]) : s.trust ? t(TRUST[s.trust]) : ''
   const where = !s.installed && s.source && s.source !== 'official' ? s.source : ''
   return [from, where, s.description].filter(Boolean).join(' · ')
 }
@@ -39,7 +40,7 @@ function SkillRow({ skill, onOpen }: { skill: Skill; onOpen: () => void }) {
       icon={<LetterIcon name={skill.name} />}
       title={pluginTitle(skill.name)}
       sub={subtitle(skill)}
-      right={skill.installed ? <span className={`plugin-state ${skill.enabled ? 'is-ok' : 'is-off'}`}>{skill.enabled ? 'Увімкнено' : 'Вимкнено'}</span> : null}
+      right={skill.installed ? <span className={`plugin-state ${skill.enabled ? 'is-ok' : 'is-off'}`}>{skill.enabled ? t('Увімкнено') : t('Вимкнено')}</span> : null}
       onOpen={onOpen}
     />
   )
@@ -96,13 +97,13 @@ export function SkillsTab({ q, id, open, close, version }: TabProps) {
       {found ? (
         <>
           {found.length > 0 && (
-            <Section title={`Знайдено ${found.length}`}>
+            <Section title={t('Знайдено {n}', { n: found.length })}>
               <Limited key={q} items={found} render={row} />
             </Section>
           )}
           {q.trim().length >= 3 && (
             <section className="jobs-section">
-              <h2>В інших джерелах</h2>
+              <h2>{t('В інших джерелах')}</h2>
               <div className="plugin-list">
                 {!remote || !remote.results ? (
                   <div className="jobs-loading">
@@ -113,25 +114,25 @@ export function SkillsTab({ q, id, open, close, version }: TabProps) {
                 ) : elsewhere.length ? (
                   elsewhere.map(row)
                 ) : (
-                  <p className="field-hint">Більше ніде не знайшлося.</p>
+                  <p className="field-hint">{t('Більше ніде не знайшлося.')}</p>
                 )}
               </div>
             </section>
           )}
-          {!found.length && q.trim().length < 3 && <Empty>Нічого не знайшлося.</Empty>}
+          {!found.length && q.trim().length < 3 && <Empty>{t('Нічого не знайшлося.')}</Empty>}
         </>
       ) : (
         list && (
           <>
             {groups.installed.length > 0 && (
-              <Section title={`Встановлені · ${groups.installed.length}`}>
+              <Section title={t('Встановлені · {n}', { n: groups.installed.length })}>
                 <Limited items={groups.installed} render={row} step={20} />
               </Section>
             )}
             <section className="jobs-section">
-              <h2>Каталог Hermes · {groups.catalog.length}</h2>
+              <h2>{t('Каталог Hermes · {n}', { n: groups.catalog.length })}</h2>
               <Chips
-                options={[{ value: 'all', label: 'Усі' }, ...groups.categories.map((c) => ({ value: c, label: categoryLabel(c) }))]}
+                options={[{ value: 'all', label: t('Усі') }, ...groups.categories.map((c) => ({ value: c, label: categoryLabel(c) }))]}
                 value={category}
                 onChange={setCategory}
               />
@@ -186,7 +187,7 @@ function SkillSheet({ skill: s, onClose }: { skill: Skill; onClose: () => void }
       setConfirm(null)
       await api.installSkill(s.id)
       setState({ installed: true, enabled: true })
-      setNote('Встановлено. Hermes побачить навичку з наступної відповіді.')
+      setNote(t('Встановлено. Hermes побачить навичку з наступної відповіді.'))
     })
   const toggle = (on: boolean) =>
     run('toggle', async () => {
@@ -201,12 +202,12 @@ function SkillSheet({ skill: s, onClose }: { skill: Skill; onClose: () => void }
 
   const community = s.trust === 'community'
   return (
-    <Sheet title={pluginTitle(s.name)} label={`Навичка ${s.name}`} className="plugin-sheet" onClose={onClose}>
+    <Sheet title={pluginTitle(s.name)} label={t('Навичка {name}', { name: s.name })} className="plugin-sheet" onClose={onClose}>
       <div className="plugin-badges">
-        {s.provenance && <span className="plugin-badge">{PROVENANCE[s.provenance]}</span>}
-        {s.trust && <span className={`plugin-badge ${community ? '' : 'is-trusted'}`}>{TRUST[s.trust]}</span>}
+        {s.provenance && <span className="plugin-badge">{t(PROVENANCE[s.provenance])}</span>}
+        {s.trust && <span className={`plugin-badge ${community ? '' : 'is-trusted'}`}>{t(TRUST[s.trust])}</span>}
         {s.category && <span className="plugin-badge">{categoryLabel(s.category)}</span>}
-        {s.usage > 0 && <span className="plugin-badge">Використана {s.usage} {plural(s.usage, 'раз', 'рази', 'разів')}</span>}
+        {s.usage > 0 && <span className="plugin-badge">{t('Використана {n} {word}', { n: s.usage, word: plural(s.usage, t('раз'), t('рази'), t('разів')) })}</span>}
       </div>
       {s.description && <Translatable text={s.description} className="plugin-desc" />}
 
@@ -214,22 +215,23 @@ function SkillSheet({ skill: s, onClose }: { skill: Skill; onClose: () => void }
         (confirm === 'install' ? (
           <div className="form-card">
             <p className="plugin-warn">
-              Навичка від спільноти. Hermes просканує її перед встановленням і не поставить, якщо знайде небезпечне, але інструкції в ній писали не автори
-              Hermes.
+              {t(
+                'Навичка від спільноти. Hermes просканує її перед встановленням і не поставить, якщо знайде небезпечне, але інструкції в ній писали не автори Hermes.',
+              )}
             </p>
             <div className="plugin-actions">
               <button type="button" className="btn" onClick={() => setConfirm(null)}>
-                Скасувати
+                {t('Скасувати')}
               </button>
               <button type="button" className="btn btn-primary" onClick={() => void install()}>
-                Встановити
+                {t('Встановити')}
               </button>
             </div>
           </div>
         ) : (
           <button type="button" className="btn btn-primary btn-wide" disabled={!!busy} onClick={() => (community ? setConfirm('install') : void install())}>
             {busy === 'install' ? <Loader2 size={16} className="spin" /> : <Sparkles size={16} />}
-            Встановити
+            {t('Встановити')}
           </button>
         ))}
 
@@ -237,10 +239,10 @@ function SkillSheet({ skill: s, onClose }: { skill: Skill; onClose: () => void }
         <div className="job-sheet-row">
           <Sparkles size={18} />
           <span>
-            <b>Hermes користується</b>
-            <small>{state.enabled ? 'Hermes бачить навичку й бере її, коли вона доречна' : 'Вимкнено: Hermes її не бачить'}</small>
+            <b>{t('Hermes користується')}</b>
+            <small>{state.enabled ? t('Hermes бачить навичку й бере її, коли вона доречна') : t('Вимкнено: Hermes її не бачить')}</small>
           </span>
-          <Switch on={state.enabled} busy={busy === 'toggle'} disabled={!!busy && busy !== 'toggle'} label="Увімкнено" onChange={(v) => void toggle(v)} />
+          <Switch on={state.enabled} busy={busy === 'toggle'} disabled={!!busy && busy !== 'toggle'} label={t('Увімкнено')} onChange={(v) => void toggle(v)} />
         </div>
       )}
 
@@ -258,22 +260,22 @@ function SkillSheet({ skill: s, onClose }: { skill: Skill; onClose: () => void }
         s.provenance === 'hub' &&
         (confirm === 'remove' ? (
           <div className="confirm">
-            <span>Видалити навичку «{pluginTitle(s.name)}»?</span>
+            <span>{t('Видалити навичку «{name}»?', { name: pluginTitle(s.name) })}</span>
             <div>
               <button type="button" className="btn" onClick={() => setConfirm(null)}>
-                Скасувати
+                {t('Скасувати')}
               </button>
               <button type="button" className="btn btn-danger-solid" disabled={busy === 'remove'} onClick={() => void remove()}>
-                {busy === 'remove' ? <Loader2 size={16} className="spin" /> : 'Видалити'}
+                {busy === 'remove' ? <Loader2 size={16} className="spin" /> : t('Видалити')}
               </button>
             </div>
           </div>
         ) : (
           <button type="button" className="job-sheet-delete" onClick={() => setConfirm('remove')}>
-            <Trash2 size={16} /> Видалити
+            <Trash2 size={16} /> {t('Видалити')}
           </button>
         ))}
-      {state.installed && s.provenance === 'bundled' && <p className="field-hint">Ця навичка йде разом із Hermes: її можна вимкнути, але не видалити.</p>}
+      {state.installed && s.provenance === 'bundled' && <p className="field-hint">{t('Ця навичка йде разом із Hermes: її можна вимкнути, але не видалити.')}</p>}
 
       {note && <p className="plugin-note">{note}</p>}
       {err && <div className="notif-msg">{err}</div>}

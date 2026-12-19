@@ -3,6 +3,7 @@ import { useEffect, useRef, useState, type PointerEvent } from 'react'
 import { uploadUrl } from '../api.ts'
 import { emit, on } from '../bus.ts'
 import type { Attachment } from '../shared.ts'
+import { t } from '../i18n/index.ts'
 
 const BARS = 56
 const SPEEDS = [1, 1.5, 2]
@@ -157,7 +158,7 @@ export function AudioPlayer({ a }: { a: Attachment }) {
           if (audio.current) audio.current.currentTime = 0
         }}
       />
-      <button type="button" className="audio-play" onClick={toggle} aria-label={playing ? 'Пауза' : 'Відтворити'}>
+      <button type="button" className="audio-play" onClick={toggle} aria-label={playing ? t('Пауза') : t('Відтворити')}>
         {playing ? <Pause size={20} fill="currentColor" strokeWidth={0} /> : <Play size={20} fill="currentColor" strokeWidth={0} className="audio-play-icon" />}
       </button>
       <div className="audio-main">
@@ -173,11 +174,11 @@ export function AudioPlayer({ a }: { a: Attachment }) {
               setSpeed(next)
               if (audio.current) audio.current.playbackRate = next
             }}
-            aria-label="Швидкість"
+            aria-label={t('Швидкість')}
           >
             {speed}×
           </button>
-          <a href={`${uploadUrl(a.id)}?download`} download={a.name} className="audio-dl" aria-label="Завантажити" title="Завантажити">
+          <a href={`${uploadUrl(a.id)}?download`} download={a.name} className="audio-dl" aria-label={t('Завантажити')} title={t('Завантажити')}>
             <Download size={16} />
           </a>
         </div>
@@ -185,7 +186,7 @@ export function AudioPlayer({ a }: { a: Attachment }) {
           ref={wave}
           className={`audio-wave ${real ? 'is-real' : ''}`}
           role="slider"
-          aria-label="Позиція"
+          aria-label={t('Позиція')}
           aria-valuemin={0}
           aria-valuemax={Math.round(duration)}
           aria-valuenow={Math.round(time)}

@@ -1,6 +1,7 @@
 // Спільне для вкладок сторінки «Плагіни»: завантаження, порожні стани, секції, рядки.
 import { Loader2, RefreshCw } from 'lucide-react'
 import { useCallback, useEffect, useState, type ReactNode } from 'react'
+import { t } from '../../i18n/index.ts'
 
 /** Що вкладка отримує від сторінки: пошук, відкритий запис і як його відкрити чи закрити. */
 export type TabProps = {
@@ -41,7 +42,7 @@ export function LoadState({ loading, error, retry }: { loading: boolean; error: 
       <div className="jobs-empty">
         <p>{error}</p>
         <button type="button" className="btn" onClick={retry}>
-          <RefreshCw size={16} /> Спробувати ще
+          <RefreshCw size={16} /> {t('Спробувати ще')}
         </button>
       </div>
     )
@@ -107,7 +108,7 @@ export function Limited<T>({ items, render, step = 40 }: { items: T[]; render: (
       {items.slice(0, limit).map(render)}
       {items.length > limit && (
         <button type="button" className="btn plugin-more" onClick={() => setLimit(limit + step * 2)}>
-          Показати ще {Math.min(step * 2, items.length - limit)} з {items.length - limit}
+          {t('Показати ще {n} з {m}', { n: Math.min(step * 2, items.length - limit), m: items.length - limit })}
         </button>
       )}
     </>

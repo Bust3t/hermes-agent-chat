@@ -3,8 +3,10 @@ import { Check, CircleCheck, CircleHelp, CircleX, Loader2, PenLine, ShieldAlert 
 import { useState } from 'react'
 import { api } from '../../api.ts'
 import type { Message, Part } from '../../shared.ts'
+import { t } from '../../i18n/index.ts'
 import { Markdown } from '../Markdown.tsx'
 
+// Raw source strings, translated at render time — t() here would freeze the language at import.
 const CHOICE_LABEL: Record<string, string> = {
   once: 'Дозволити',
   session: 'Дозволити в цьому чаті',
@@ -31,7 +33,7 @@ export function ApprovalCard({ m, p }: { m: Message; p: Extract<Part, { type: 'a
       <div className={`prompt-done ${denied ? 'is-denied' : ''}`}>
         {denied ? <CircleX size={15} /> : p.choice ? <CircleCheck size={15} /> : <ShieldAlert size={15} />}
         <span>
-          {p.auto ? 'Дозволено автоматично' : p.choice ? (denied ? 'Відхилено' : CHOICE_LABEL[p.choice] ?? p.choice) : 'Запит на дозвіл закрито'}:{' '}
+          {p.auto ? t('Дозволено автоматично') : p.choice ? (denied ? t('Відхилено') : CHOICE_LABEL[p.choice] ?? p.choice) : t('Запит на дозвіл закрито')}:{' '}
           <code>{p.command}</code>
         </span>
       </div>
@@ -42,7 +44,7 @@ export function ApprovalCard({ m, p }: { m: Message; p: Extract<Part, { type: 'a
     <div className="prompt-card">
       <div className="prompt-title">
         <ShieldAlert size={18} />
-        <span>Hermes просить дозволу</span>
+        <span>{t('Hermes просить дозволу')}</span>
       </div>
       {p.description && <div className="prompt-desc">{p.description}</div>}
       <pre className="prompt-command">{p.command}</pre>
@@ -55,7 +57,7 @@ export function ApprovalCard({ m, p }: { m: Message; p: Extract<Part, { type: 'a
             className={c === 'once' ? 'btn btn-primary' : c === 'deny' ? 'btn btn-danger' : 'btn'}
             onClick={() => void answer(c)}
           >
-            {CHOICE_LABEL[c] ?? c}
+            {t(CHOICE_LABEL[c] ?? c)}
           </button>
         ))}
       </div>
@@ -104,7 +106,7 @@ export function ClarifyCard({ m, p }: { m: Message; p: Extract<Part, { type: 'cl
         <CircleHelp size={15} />
         <span>
           {p.question}
-          {p.answer ? <> — <b>{clarifyAnswerText(p.answer)}</b></> : ' (без відповіді)'}
+          {p.answer ? <> — <b>{clarifyAnswerText(p.answer)}</b></> : t(' (без відповіді)')}
         </span>
       </div>
     )
@@ -131,7 +133,7 @@ export function ClarifyCard({ m, p }: { m: Message; p: Extract<Part, { type: 'cl
               >
                 <span className={`clarify-mark ${p.multi ? 'is-box' : ''}`}>{p.multi ? on && <Check size={14} strokeWidth={3} /> : i + 1}</span>
                 <span className="clarify-label">{label}</span>
-                {label !== c.trim() && <span className="clarify-rec">Рекомендую</span>}
+                {label !== c.trim() && <span className="clarify-rec">{t('Рекомендую')}</span>}
                 {busy === c && <Loader2 size={16} className="spin" />}
               </button>
             )
@@ -146,12 +148,12 @@ export function ClarifyCard({ m, p }: { m: Message; p: Extract<Part, { type: 'cl
           onClick={() => void answer(JSON.stringify(picked.map(choiceLabel)), 'multi')}
         >
           {busy === 'multi' && <Loader2 size={16} className="spin" />}
-          Відповісти
+          {t('Відповісти')}
         </button>
       )}
       <div className="clarify-hint">
         <PenLine size={14} />
-        {p.choices.length ? 'Або напиши свій варіант у полі внизу' : 'Напиши відповідь у полі внизу'}
+        {p.choices.length ? t('Або напиши свій варіант у полі внизу') : t('Напиши відповідь у полі внизу')}
       </div>
       {err && <div className="prompt-err">{err}</div>}
     </div>

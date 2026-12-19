@@ -1,6 +1,7 @@
 // Сторінка «Плагіни»: три вкладки над тим, що вміє сам Hermes.
 import { Search } from 'lucide-react'
 import { useRef, useState } from 'react'
+import { t } from '../../i18n/index.ts'
 import { type PluginTab, navigateTo, pluginsUrl } from '../../router.ts'
 import { TopBar } from '../ui/TopBar.tsx'
 import { ExtensionsTab } from './Extensions.tsx'
@@ -44,32 +45,32 @@ export function PluginsView({ tab, id, sidebarOpen, openSidebar, version }: Prop
 
   return (
     <>
-      <TopBar title="Плагіни" sidebarOpen={sidebarOpen} openSidebar={openSidebar} />
+      <TopBar title={t('Плагіни')} sidebarOpen={sidebarOpen} openSidebar={openSidebar} />
       <div className="jobs-scroll">
         <div className="jobs-inner">
           <div className="jobs-hero">
-            <h1>Плагіни</h1>
-            <p>{meta.lead}</p>
+            <h1>{t('Плагіни')}</h1>
+            <p>{t(meta.lead)}</p>
           </div>
 
           <div className="seg seg-wide plugin-tabs" role="tablist">
-            {TABS.map((t) => (
+            {TABS.map((item) => (
               <button
-                key={t.tab}
+                key={item.tab}
                 type="button"
                 role="tab"
-                aria-selected={t.tab === tab}
-                className={t.tab === tab ? 'is-on' : ''}
-                onClick={() => t.tab !== tab && navigateTo(pluginsUrl(t.tab), true)}
+                aria-selected={item.tab === tab}
+                className={item.tab === tab ? 'is-on' : ''}
+                onClick={() => item.tab !== tab && navigateTo(pluginsUrl(item.tab), true)}
               >
-                {t.label}
+                {t(item.label)}
               </button>
             ))}
           </div>
 
           <label className="plugin-search">
             <Search size={18} />
-            <input type="search" placeholder={meta.search} value={query[tab]} onChange={(e) => setQuery({ ...query, [tab]: e.target.value })} />
+            <input type="search" placeholder={t(meta.search)} value={query[tab]} onChange={(e) => setQuery({ ...query, [tab]: e.target.value })} />
           </label>
 
           {tab === 'services' ? <ServicesTab {...props} /> : tab === 'extensions' ? <ExtensionsTab {...props} /> : <SkillsTab {...props} />}

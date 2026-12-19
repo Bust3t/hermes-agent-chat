@@ -1,6 +1,7 @@
 // Веб-пуші на клієнті: service worker, підписка, присутність (щоб не пушити те, що людина й так бачить).
 import { request } from './http.ts'
 import type { PushSettings } from './shared.ts'
+import { t } from './i18n/index.ts'
 
 const json = <T>(path: string, body?: unknown) => request<T>(body === undefined ? 'GET' : 'POST', path, { body })
 
@@ -36,9 +37,9 @@ export async function status(): Promise<PushSettings | null> {
 
 export async function enable(): Promise<PushSettings> {
   const reg = await registerSW()
-  if (!reg) throw new Error('Браузер не дав зареєструвати service worker')
+  if (!reg) throw new Error(t('Браузер не дав зареєструвати service worker'))
   const permission = await Notification.requestPermission()
-  if (permission !== 'granted') throw new Error('Сповіщення заборонені в налаштуваннях браузера')
+  if (permission !== 'granted') throw new Error(t('Сповіщення заборонені в налаштуваннях браузера'))
   const { publicKey } = await json<{ publicKey: string }>('/api/push/key')
   const sub =
     (await reg.pushManager.getSubscription()) ??
@@ -48,13 +49,13 @@ export async function enable(): Promise<PushSettings> {
 
 export async function update(settings: Partial<PushSettings>) {
   const sub = await currentSubscription()
-  if (!sub) throw new Error('Пристрій не підписаний')
+  if (!sub) throw new Error(t('Пристрій не підписаний'))
   return json<PushSettings>('/api/push/settings', { endpoint: sub.endpoint, settings })
 }
 
 export async function test() {
   const sub = await currentSubscription()
-  if (!sub) throw new Error('Пристрій не підписаний')
+  if (!sub) throw new Error(t('Пристрій не підписаний'))
   await json('/api/push/test', { endpoint: sub.endpoint })
 }
 

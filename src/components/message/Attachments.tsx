@@ -5,6 +5,7 @@ import { isPublicView, uploadUrl } from '../../api.ts'
 import { fileKind, formatSize } from '../../fileKind.ts'
 import { request } from '../../http.ts'
 import type { Attachment } from '../../shared.ts'
+import { t } from '../../i18n/index.ts'
 import { openInViewer } from '../../viewer.ts'
 import { AudioPlayer } from '../AudioPlayer.tsx'
 
@@ -22,7 +23,7 @@ function PublicFileCard({ a }: { a: Attachment }) {
       <span className="att-file-name">{a.name}</span>
       <span className="att-file-meta">
         {kind.label} · {formatSize(a.size)}
-        {a.ref && <span className="att-ref"> · доступний лише власнику</span>}
+        {a.ref && <span className="att-ref">{t(' · доступний лише власнику')}</span>}
       </span>
     </span>
   )
@@ -42,7 +43,7 @@ function PublicFileCard({ a }: { a: Attachment }) {
         {icon}
         {text}
       </a>
-      <a href={`${uploadUrl(a.id)}?download`} download={a.name} className="icon-btn" title="Завантажити" aria-label="Завантажити">
+      <a href={`${uploadUrl(a.id)}?download`} download={a.name} className="icon-btn" title={t('Завантажити')} aria-label={t('Завантажити')}>
         <Download size={16} />
       </a>
     </div>
@@ -90,7 +91,7 @@ function PrivateFileCard({ a }: { a: Attachment }) {
     setBusy('copy')
     try {
       await navigator.clipboard.writeText(await link())
-      flashNote('Посилання скопійовано, діє 1 годину')
+      flashNote(t('Посилання скопійовано, діє 1 годину'))
     } catch (e) {
       flashNote((e as Error).message)
     } finally {
@@ -110,16 +111,16 @@ function PrivateFileCard({ a }: { a: Attachment }) {
             {note || (
               <>
                 {kind.label} · {formatSize(a.size)}
-                {a.ref && <span className="att-ref"> · на сервері</span>}
+                {a.ref && <span className="att-ref">{t(' · на сервері')}</span>}
               </>
             )}
           </span>
         </span>
       </a>
-      <button type="button" className="icon-btn" title="Копіювати посилання (1 год)" aria-label="Копіювати посилання" disabled={!!busy} onClick={() => void copy()}>
+      <button type="button" className="icon-btn" title={t('Копіювати посилання (1 год)')} aria-label={t('Копіювати посилання')} disabled={!!busy} onClick={() => void copy()}>
         {busy === 'copy' ? <Loader2 size={16} className="spin" /> : <Link2 size={16} />}
       </button>
-      <button type="button" className="icon-btn" title="Завантажити" aria-label="Завантажити" disabled={!!busy} onClick={() => void download()}>
+      <button type="button" className="icon-btn" title={t('Завантажити')} aria-label={t('Завантажити')} disabled={!!busy} onClick={() => void download()}>
         {busy === 'dl' ? <Loader2 size={16} className="spin" /> : <Download size={16} />}
       </button>
     </div>

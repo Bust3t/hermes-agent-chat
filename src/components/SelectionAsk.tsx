@@ -1,6 +1,7 @@
 import { MessageSquareQuote } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
+import { t } from '../i18n/index.ts'
 
 /**
  * «Запитати Hermes» біля виділеного тексту у відповіді: цитата йде в поле вводу, далі дописуєш питання.
@@ -67,7 +68,7 @@ export function SelectionAsk({ onAsk }: { onAsk: (text: string) => void }) {
       }}
     >
       <MessageSquareQuote size={16} />
-      Запитати Hermes
+      {t('Запитати Hermes')}
     </button>,
     document.body,
   )

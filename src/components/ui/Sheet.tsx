@@ -3,6 +3,7 @@ import { X } from 'lucide-react'
 import { useEffect, useRef, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { useEscapeLayer } from './layers.ts'
+import { t } from '../../i18n/index.ts'
 
 const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), textarea:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])'
 
@@ -56,7 +57,7 @@ export function Sheet({ title, label, className = '', onClose, children }: Props
         <div className="sheet-grip" />
         <div className="sheet-head">
           <h2>{title}</h2>
-          <button type="button" className="icon-btn round" onClick={onClose} aria-label="Закрити">
+          <button type="button" className="icon-btn round" onClick={onClose} aria-label={t('Закрити')}>
             <X size={20} />
           </button>
         </div>

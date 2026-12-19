@@ -1,5 +1,6 @@
 // Єдиний шлях до API сервера: JSON, помилки з кодом статусу і вихід на екран входу, коли сесія закінчилась.
 import { emit } from './bus.ts'
+import { t } from './i18n/index.ts'
 
 export class ApiError extends Error {
   status: number
@@ -25,7 +26,7 @@ export async function request<T>(method: string, path: string, opts: Options = {
   const data = (await res.json().catch(() => ({}))) as T & { error?: string }
   if (!res.ok) {
     if (res.status === 401 && !NO_SESSION.test(path)) emit('unauthorized')
-    throw new ApiError(res.status, data.error ?? `Помилка ${res.status}`)
+    throw new ApiError(res.status, data.error ?? t('Помилка {status}', { status: res.status }))
   }
   return data
 }

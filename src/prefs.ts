@@ -14,6 +14,8 @@ export type DevicePrefs = {
   expandActivity: boolean
   /** Модель і токени під відповідями. */
   showMeta: boolean
+  /** Мова інтерфейсу: auto = мова браузера. */
+  lang: 'auto' | 'uk' | 'en'
 }
 
 export const TEXT_SIZES = [
@@ -25,7 +27,7 @@ export const TEXT_SIZES = [
 ]
 
 const KEY = 'chat:prefs'
-const DEFAULTS: DevicePrefs = { theme: 'system', textSize: 1, enterSends: true, expandActivity: false, showMeta: true }
+const DEFAULTS: DevicePrefs = { theme: 'system', textSize: 1, enterSends: true, expandActivity: false, showMeta: true, lang: 'auto' }
 
 function load(): DevicePrefs {
   try {
@@ -76,5 +78,8 @@ const subscribe = (l: () => void) => {
   listeners.add(l)
   return () => listeners.delete(l)
 }
+
+/** Підписка на зміни налаштувань (використовує i18n для реагування на зміну мови). */
+export const subscribePrefs = subscribe
 
 export const usePrefs = () => useSyncExternalStore(subscribe, getPrefs)

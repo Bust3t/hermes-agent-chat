@@ -1,11 +1,12 @@
 // База знань на клієнті: запити й перетворення Obsidian-розмітки в звичайний Markdown.
 import { useEffect, useSyncExternalStore } from 'react'
 import type { KbNote, KbNoteFull } from './shared.ts'
+import { t } from './i18n/index.ts'
 
 async function get<T>(path: string): Promise<T> {
   const res = await fetch(path, { credentials: 'same-origin' })
   const data = (await res.json().catch(() => ({}))) as T & { error?: string }
-  if (!res.ok) throw new Error(data.error ?? `Помилка ${res.status}`)
+  if (!res.ok) throw new Error(data.error ?? t('Помилка {status}', { status: res.status }))
   return data
 }
 
@@ -47,7 +48,7 @@ export function obsidianToMarkdown(body: string, links: Record<string, string | 
           return `[${text}](kb:${encodeURIComponent(target.trim())})`
         })
         .replace(/^(>\s*)\[!(\w+)\][+-]?\s*(.*)$/gm, (_all, q: string, type: string, title: string) => {
-          const label = title.trim() || CALLOUT[type.toLowerCase()] || type
+          const label = title.trim() || t(CALLOUT[type.toLowerCase()] || type)
           return `${q}**${label}**`
         })
         .replace(/==([^=\n]+)==/g, '**$1**')

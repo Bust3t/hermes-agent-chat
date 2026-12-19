@@ -4,6 +4,7 @@ import { Loader2, Minus, Plus } from 'lucide-react'
 import { GlobalWorkerOptions, type PDFDocumentProxy, getDocument } from 'pdfjs-dist'
 import workerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url'
 import { useEffect, useRef, useState } from 'react'
+import { t } from '../i18n/index.ts'
 import type { ViewFile } from '../viewer.ts'
 import { Progress } from './FileViewer.tsx'
 
@@ -99,7 +100,7 @@ export default function PdfView({ file }: { file: ViewFile }) {
         setDoc(d)
       })
       .catch((e: Error) => {
-        if (e.name !== 'AbortException') setError(e.name === 'MissingPDFException' || /410/.test(e.message) ? 'Файл переміщено або видалено з сервера' : 'Не вдалося відкрити PDF')
+        if (e.name !== 'AbortException') setError(e.name === 'MissingPDFException' || /410/.test(e.message) ? t('Файл переміщено або видалено з сервера') : t('Не вдалося відкрити PDF'))
       })
     return () => void task.destroy()
   }, [file.url, file.size])
@@ -136,11 +137,11 @@ export default function PdfView({ file }: { file: ViewFile }) {
         <span>
           {page} / {doc.numPages}
         </span>
-        <button type="button" className="icon-btn" disabled={zoom === 0} onClick={() => setZoom(zoom - 1)} aria-label="Зменшити">
+        <button type="button" className="icon-btn" disabled={zoom === 0} onClick={() => setZoom(zoom - 1)} aria-label={t('Зменшити')}>
           <Minus size={18} />
         </button>
         <span>{Math.round(ZOOMS[zoom]! * 100)}%</span>
-        <button type="button" className="icon-btn" disabled={zoom === ZOOMS.length - 1} onClick={() => setZoom(zoom + 1)} aria-label="Збільшити">
+        <button type="button" className="icon-btn" disabled={zoom === ZOOMS.length - 1} onClick={() => setZoom(zoom + 1)} aria-label={t('Збільшити')}>
           <Plus size={18} />
         </button>
       </div>

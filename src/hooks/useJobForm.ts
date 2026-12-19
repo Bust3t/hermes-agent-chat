@@ -1,6 +1,7 @@
 // Форма задачі за розкладом: спільна для сторінки задачі й шторки в чаті.
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { api } from '../api.ts'
+import { t } from '../i18n/index.ts'
 import { type Draft, draftValid, fromDraft, toDraft } from '../schedule.ts'
 import type { Job } from '../shared.ts'
 
@@ -94,9 +95,9 @@ export function useJobForm(id: string | null, { flash, onMissing }: Options) {
   // Розклад перевіряємо, лише якщо його змінили: давно виконану одноразову задачу можна перейменувати.
   const draftChanged = !job || !same(form.draft, saved.draft)
   const invalid = !form.name.trim()
-    ? 'Дай задачі назву'
+    ? t('Дай задачі назву')
     : !form.prompt.trim() && !job?.no_agent
-      ? 'Опиши, що зробити'
+      ? t('Опиши, що зробити')
       : draftChanged
         ? draftValid(form.draft)
         : ''
@@ -115,7 +116,7 @@ export function useJobForm(id: string | null, { flash, onMissing }: Options) {
       if (form.repeat !== saved.repeat) patch.repeat = body.repeat
       const updated = await api.updateJob(job.id, patch)
       adopt(updated)
-      show('Збережено', 2000)
+      show(t('Збережено'), 2000)
       return updated
     })
 

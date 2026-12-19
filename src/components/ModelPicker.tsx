@@ -1,6 +1,7 @@
 import { Check, ChevronDown, ChevronRight, Search, X } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
+import { t } from '../i18n/index.ts'
 import type { ModelChoice, ModelOptions } from '../shared.ts'
 
 /** Рівні зусилля, як у Claude Code: що вище, то довше Hermes думає перед відповіддю. */
@@ -11,7 +12,7 @@ export const EFFORTS: { id: string; label: string; hint: string }[] = [
   { id: 'xhigh', label: 'Дуже високе', hint: 'Глибокий аналіз, помітно повільніше' },
   { id: 'max', label: 'Максимальне', hint: 'Найретельніше, для найскладнішого' },
 ]
-const effortLabel = (id?: string) => EFFORTS.find((e) => e.id === id)?.label ?? id ?? ''
+const effortLabel = (id?: string) => t(EFFORTS.find((e) => e.id === id)?.label ?? id ?? '')
 
 /** gpt-6.1-sol → GPT-6.1 Sol, claude-opus-5-5 → Claude Opus 5.5, moonshotai/Kimi-K2.5 → Kimi-K2.5. */
 export function prettyModel(id: string): string {
@@ -104,24 +105,24 @@ export function ModelPicker({ value, options, onChange, narrow }: Props) {
       {narrow && <div className="sheet-grip" />}
       {!more ? (
         <>
-          <div className="mp-label">Модель</div>
-          {featured.map((m, i) => row(current!.provider, m, i === 0 ? 'Модель Hermes за замовчуванням' : undefined))}
+          <div className="mp-label">{t('Модель')}</div>
+          {featured.map((m, i) => row(current!.provider, m, i === 0 ? t('Модель Hermes за замовчуванням') : undefined))}
           {value?.model && !featured.includes(value.model) && row(value.provider, value.model, options?.providers.find((p) => p.slug === value.provider)?.name)}
           <button type="button" className="mp-row mp-more" onClick={() => setMore(true)}>
             <span className="mp-row-main">
-              <span className="mp-row-title">Інші моделі</span>
+              <span className="mp-row-title">{t('Інші моделі')}</span>
             </span>
             <ChevronRight size={18} />
           </button>
           {supportsEffort && (
             <div className="mp-effort">
               <div className="mp-effort-head">
-                <span className="mp-label">Зусилля</span>
+                <span className="mp-label">{t('Зусилля')}</span>
                 <button type="button" className={`mp-auto ${!effort ? 'is-on' : ''}`} onClick={() => pickEffort(undefined)}>
-                  Авто{options ? ` · ${effortLabel(options.defaultEffort)}` : ''}
+                  {t('Авто')}{options ? ` · ${effortLabel(options.defaultEffort)}` : ''}
                 </button>
               </div>
-              <div className="mp-track" role="radiogroup" aria-label="Зусилля">
+              <div className="mp-track" role="radiogroup" aria-label={t('Зусилля')}>
                 <span className="mp-track-line" />
                 <span className="mp-track-fill" style={{ width: `${(Math.max(0, effortIdx) / (EFFORTS.length - 1)) * 100}%` }} />
                 {EFFORTS.map((e, i) => (
@@ -130,7 +131,7 @@ export function ModelPicker({ value, options, onChange, narrow }: Props) {
                     type="button"
                     role="radio"
                     aria-checked={effort === e.id}
-                    aria-label={e.label}
+                    aria-label={t(e.label)}
                     className={`mp-dot ${i <= effortIdx ? 'is-filled' : ''} ${i === effortIdx ? 'is-current' : ''} ${!effort ? 'is-auto' : ''}`}
                     style={{ left: `${(i / (EFFORTS.length - 1)) * 100}%` }}
                     onClick={() => pickEffort(e.id)}
@@ -139,7 +140,7 @@ export function ModelPicker({ value, options, onChange, narrow }: Props) {
               </div>
               <div className="mp-effort-label">
                 <b>{effortLabel(effort ?? options?.defaultEffort)}</b>
-                {!effort && ' (налаштування Hermes)'} — {EFFORTS[Math.max(0, effortIdx)]?.hint}
+                {!effort && t(' (налаштування Hermes)')} — {t(EFFORTS[Math.max(0, effortIdx)]?.hint ?? '')}
               </div>
             </div>
           )}
@@ -147,28 +148,28 @@ export function ModelPicker({ value, options, onChange, narrow }: Props) {
       ) : (
         <>
           <div className="mp-more-head">
-            <button type="button" className="icon-btn round" aria-label="Назад" onClick={() => (setMore(false), setQuery(''))}>
+            <button type="button" className="icon-btn round" aria-label={t('Назад')} onClick={() => (setMore(false), setQuery(''))}>
               <ChevronRight size={18} style={{ transform: 'rotate(180deg)' }} />
             </button>
             <div className="mp-search">
               <Search size={15} />
-              <input autoFocus={!narrow} placeholder="Пошук моделі" value={query} onChange={(e) => setQuery(e.target.value)} />
+              <input autoFocus={!narrow} placeholder={t('Пошук моделі')} value={query} onChange={(e) => setQuery(e.target.value)} />
               {query && (
-                <button type="button" className="icon-btn" aria-label="Очистити" onClick={() => setQuery('')}>
+                <button type="button" className="icon-btn" aria-label={t('Очистити')} onClick={() => setQuery('')}>
                   <X size={14} />
                 </button>
               )}
             </div>
           </div>
           <div className="mp-scroll">
-            {!options && <div className="menu-note">Завантажую список…</div>}
+            {!options && <div className="menu-note">{t('Завантажую список…')}</div>}
             {groups.map((p) => (
               <div key={p.slug}>
                 <div className="mp-label">{p.name}</div>
                 {p.models.slice(0, query ? 200 : 40).map((m) => row(p.slug, m))}
               </div>
             ))}
-            {options && !groups.length && <div className="menu-note">Нічого не знайдено</div>}
+            {options && !groups.length && <div className="menu-note">{t('Нічого не знайдено')}</div>}
           </div>
         </>
       )}
@@ -177,8 +178,8 @@ export function ModelPicker({ value, options, onChange, narrow }: Props) {
 
   return (
     <div className="mp" ref={box}>
-      <button type="button" className={`mp-btn ${open ? 'is-open' : ''}`} onClick={() => setOpen((o) => !o)} title="Модель і зусилля" aria-haspopup="true" aria-expanded={open}>
-        <span className="mp-btn-model">{prettyModel(model) || 'Модель'}</span>
+      <button type="button" className={`mp-btn ${open ? 'is-open' : ''}`} onClick={() => setOpen((o) => !o)} title={t('Модель і зусилля')} aria-haspopup="true" aria-expanded={open}>
+        <span className="mp-btn-model">{prettyModel(model) || t('Модель')}</span>
         {effort && <span className="mp-btn-effort">{effortLabel(effort)}</span>}
         <ChevronDown size={14} />
       </button>

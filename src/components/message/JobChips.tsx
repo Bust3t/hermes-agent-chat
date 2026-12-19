@@ -2,6 +2,7 @@
 import { AlarmClock, ChevronRight, Send } from 'lucide-react'
 import { emit } from '../../bus.ts'
 import type { Part } from '../../shared.ts'
+import { t } from '../../i18n/index.ts'
 
 /** Відкрити задачу поверх чату; cmd/ctrl-клік і сторінка без обробника — звичайне посилання. */
 function openJob(e: React.MouseEvent, id: string | undefined, href: string) {
@@ -15,7 +16,7 @@ export function DeliveredBadge({ d }: { d: Extract<Part, { type: 'delivered' }> 
     return (
       <div className="msg-delivered">
         <Send size={14} />
-        <span>Hermes написав сам</span>
+        <span>{t('Hermes написав сам')}</span>
       </div>
     )
   }
@@ -26,12 +27,13 @@ export function DeliveredBadge({ d }: { d: Extract<Part, { type: 'delivered' }> 
       href={href}
       onClick={(e) => openJob(e, d.jobId, href)}
     >
-      <span>{d.job || 'Задача за розкладом'}</span>
+      <span>{d.job || t('Задача за розкладом')}</span>
       <ChevronRight size={16} />
     </a>
   )
 }
 
+// Raw source strings, translated at render time — t() here would freeze the language at import.
 const JOB_ACTIONS: Record<string, string> = {
   create: 'Задача',
   update: 'Змінено',
@@ -57,7 +59,7 @@ function jobActions(parts: Part[]): { action: string; id: string; name: string }
     } catch {
       /* лишаємо як є */
     }
-    out.set(id, { action, id, name: name || 'Задача за розкладом' })
+    out.set(id, { action, id, name: name || t('Задача за розкладом') })
   }
   return [...out.values()]
 }
@@ -71,7 +73,7 @@ export function JobChips({ parts }: { parts: Part[] }) {
         const body = (
           <>
             <AlarmClock size={16} />
-            <span className="job-chip-kind">{JOB_ACTIONS[j.action] ?? 'Задача'}</span>
+            <span className="job-chip-kind">{t(JOB_ACTIONS[j.action] ?? 'Задача')}</span>
             <span className="job-chip-dot">·</span>
             <span className="job-chip-name">{j.name}</span>
           </>

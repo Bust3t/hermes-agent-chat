@@ -1,12 +1,11 @@
 import { Eye, Loader2 } from 'lucide-react'
 import { Fragment, useEffect, useMemo, useState } from 'react'
 import { api } from '../api.ts'
+import { dateTimeFmt, t } from '../i18n/index.ts'
 import type { LinkPreview, Message, SharedChat } from '../shared.ts'
 import { FileViewerHost } from './FileViewer.tsx'
 import { PreviewContext } from './Links.tsx'
 import { MessageView, TimeSeparator, needsTimeSeparator } from './MessageView.tsx'
-
-const dateFmt = new Intl.DateTimeFormat('uk', { day: 'numeric', month: 'long', year: 'numeric' })
 
 /** Сторінка спільного чату (/s/<токен>): без входу, лише перегляд. */
 export function ShareView({ token }: { token: string }) {
@@ -52,12 +51,12 @@ export function ShareView({ token }: { token: string }) {
         </a>
         <span className="share-badge">
           <Eye size={14} />
-          Лише перегляд
+          {t('Лише перегляд')}
         </span>
       </header>
       {err ? (
         <div className="share-empty">
-          <h1>Посилання не працює</h1>
+          <h1>{t('Посилання не працює')}</h1>
           <p>{err}</p>
         </div>
       ) : !data ? (
@@ -69,7 +68,7 @@ export function ShareView({ token }: { token: string }) {
           <div className="thread-inner">
             <div className="share-head">
               <h1>{data.title}</h1>
-              <div className="share-meta">Знімок розмови від {dateFmt.format(data.sharedAt)}</div>
+              <div className="share-meta">{t('Знімок розмови від {when}', { when: dateTimeFmt({ day: 'numeric', month: 'long', year: 'numeric' }).format(data.sharedAt) })}</div>
             </div>
             <PreviewContext.Provider value={resolve}>
               {messages.map((m, i) => (
@@ -79,7 +78,7 @@ export function ShareView({ token }: { token: string }) {
                 </Fragment>
               ))}
             </PreviewContext.Provider>
-            <div className="share-foot">Це копія розмови з Hermes лише для читання. Відповісти чи продовжити її тут не можна.</div>
+            <div className="share-foot">{t('Це копія розмови з Hermes лише для читання. Відповісти чи продовжити її тут не можна.')}</div>
           </div>
         </div>
       )}

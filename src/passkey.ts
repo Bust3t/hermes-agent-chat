@@ -7,6 +7,7 @@ import {
   startRegistration,
 } from '@simplewebauthn/browser'
 import { request } from './http.ts'
+import { t } from './i18n/index.ts'
 
 export type PasskeyInfo = { id: string; name: string; kind: 'device' | 'security-key'; backedUp: boolean; createdAt: number; lastUsedAt: number | null }
 export type SessionInfo = { id: string; createdAt: number; lastSeen: number; ua: string; ip: string; current: boolean }
@@ -20,9 +21,9 @@ export const supported = () => browserSupportsWebAuthn()
 /** Людська помилка замість технічної: скасування, таймаут, не той ключ. */
 function friendly(err: unknown): Error {
   const e = err as Error & { name?: string; code?: string }
-  if (e.name === 'NotAllowedError' || e.code === 'ERROR_CEREMONY_ABORTED') return new Error('Скасовано або час вийшов')
-  if (e.name === 'InvalidStateError' || e.code === 'ERROR_AUTHENTICATOR_PREVIOUSLY_REGISTERED') return new Error('Цей ключ уже додано')
-  if (e.name === 'AbortError') return new Error('Скасовано')
+  if (e.name === 'NotAllowedError' || e.code === 'ERROR_CEREMONY_ABORTED') return new Error(t('Скасовано або час вийшов'))
+  if (e.name === 'InvalidStateError' || e.code === 'ERROR_AUTHENTICATOR_PREVIOUSLY_REGISTERED') return new Error(t('Цей ключ уже додано'))
+  if (e.name === 'AbortError') return new Error(t('Скасовано'))
   return e instanceof Error ? e : new Error(String(e))
 }
 

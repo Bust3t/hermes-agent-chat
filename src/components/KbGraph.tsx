@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { t } from '../i18n/index.ts'
 
 type Node = { id: string; title: string; folder: string; x: number; y: number; vx: number; vy: number; deg: number }
 type Props = {
@@ -334,7 +335,7 @@ export function KbGraph({ nodes: input, edges: inputEdges, focus, onOpen }: Prop
         {folders.map((f) => (
           <span key={f || '—'} className="kb-legend-item">
             <span className="kb-dot" style={{ background: folderColor(folders, f) }} />
-            {f || 'Корінь'}
+            {f || t('Корінь')}
           </span>
         ))}
       </div>

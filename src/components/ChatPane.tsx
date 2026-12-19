@@ -2,6 +2,7 @@
 import { ArrowDown, FolderOpen, Menu, PanelLeftOpen, Share, SquarePen } from 'lucide-react'
 import { Fragment, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { on } from '../bus.ts'
+import { t } from '../i18n/index.ts'
 import type { Chat, Message } from '../shared.ts'
 import { GoalBar } from './GoalBar.tsx'
 import { JobBar } from './JobSheet.tsx'
@@ -101,8 +102,8 @@ export function ChatPane({ chat, list, loading, actions, composer, welcomeNote, 
             <button
               type="button"
               className="icon-btn m-menu-btn"
-              aria-label={unread ? `Показати панель, непрочитаних: ${unread}` : 'Показати панель'}
-              title="Показати панель"
+              aria-label={unread ? t('Показати панель, непрочитаних: {n}', { n: unread }) : t('Показати панель')}
+              title={t('Показати панель')}
               onClick={onOpenSidebar}
             >
               <span className="only-wide">
@@ -113,7 +114,7 @@ export function ChatPane({ chat, list, loading, actions, composer, welcomeNote, 
               </span>
               {unread > 0 && <span className="menu-unread" aria-hidden="true" />}
             </button>
-            <button type="button" className="icon-btn only-wide" aria-label="Новий чат" title="Новий чат" onClick={onNewChat}>
+            <button type="button" className="icon-btn only-wide" aria-label={t('Новий чат')} title={t('Новий чат')} onClick={onNewChat}>
               <SquarePen size={19} />
             </button>
           </>
@@ -122,17 +123,17 @@ export function ChatPane({ chat, list, loading, actions, composer, welcomeNote, 
       </div>
       <div className="topbar-right">
         {chat && hasResources && (
-          <button type="button" className="icon-btn topbar-res" aria-label="Ресурси чату" title="Медіа, файли й посилання" onClick={() => setResources(true)}>
+          <button type="button" className="icon-btn topbar-res" aria-label={t('Ресурси чату')} title={t('Медіа, файли й посилання')} onClick={() => setResources(true)}>
             <FolderOpen size={19} />
           </button>
         )}
         {chat && (list?.length ?? 0) > 0 && (
-          <button type="button" className="topbar-share" aria-label="Поділитися" title="Поділитися" onClick={onShare}>
+          <button type="button" className="topbar-share" aria-label={t('Поділитися')} title={t('Поділитися')} onClick={onShare}>
             <Share size={18} />
-            <span className="only-wide">Поділитися</span>
+            <span className="only-wide">{t('Поділитися')}</span>
           </button>
         )}
-        <button type="button" className="icon-btn only-narrow m-menu-btn" aria-label="Новий чат" onClick={onNewChat}>
+        <button type="button" className="icon-btn only-narrow m-menu-btn" aria-label={t('Новий чат')} onClick={onNewChat}>
           <SquarePen size={19} />
         </button>
       </div>
@@ -147,7 +148,7 @@ export function ChatPane({ chat, list, loading, actions, composer, welcomeNote, 
         {chat?.jobs?.length ? <JobBar chat={chat} /> : null}
         <div className="welcome">
           {welcomeNote}
-          <h1 className="welcome-title">{loading ? '' : 'Чим можу допомогти?'}</h1>
+          <h1 className="welcome-title">{loading ? '' : t('Чим можу допомогти?')}</h1>
           {composer}
         </div>
       </>
@@ -173,7 +174,7 @@ export function ChatPane({ chat, list, loading, actions, composer, welcomeNote, 
       </div>
       <div className="bottom">
         {!atBottom && (
-          <button type="button" className="to-bottom" aria-label="Донизу" onClick={() => scroller.current?.scrollTo({ top: scroller.current.scrollHeight, behavior: 'smooth' })}>
+          <button type="button" className="to-bottom" aria-label={t('Донизу')} onClick={() => scroller.current?.scrollTo({ top: scroller.current.scrollHeight, behavior: 'smooth' })}>
             <ArrowDown size={18} />
           </button>
         )}

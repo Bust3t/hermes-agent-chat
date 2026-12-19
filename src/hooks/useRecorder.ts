@@ -1,6 +1,7 @@
 // Запис голосу з мікрофона для поля вводу. Формат — який уміє браузер: webm/opus (Chrome, Android)
 // або mp4/aac (Safari, iPhone); сервер розпізнає обидва засобами Hermes.
 import { useEffect, useRef, useState } from 'react'
+import { t } from '../i18n/index.ts'
 
 /** Найдовший запис; далі зупиняємо самі. */
 const MAX_SECONDS = 5 * 60
@@ -46,7 +47,7 @@ export function useRecorder(onDone: (audio: Blob) => void, onError: (e: unknown)
     try {
       stream = await navigator.mediaDevices.getUserMedia({ audio: true })
     } catch (e) {
-      onError(new Error((e as DOMException).name === 'NotAllowedError' ? 'Немає дозволу на мікрофон' : 'Мікрофон недоступний'))
+      onError(new Error((e as DOMException).name === 'NotAllowedError' ? t('Немає дозволу на мікрофон') : t('Мікрофон недоступний')))
       return
     }
     const type = pickType()

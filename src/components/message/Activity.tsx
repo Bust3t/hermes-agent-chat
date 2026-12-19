@@ -23,9 +23,11 @@ import { useEffect, useState } from 'react'
 import { plural } from '../../schedule.ts'
 import { usePrefs } from '../../prefs.ts'
 import type { Message, Part } from '../../shared.ts'
+import { t } from '../../i18n/index.ts'
 import { Markdown } from '../Markdown.tsx'
 import { ApprovalCard, ClarifyCard } from './Prompts.tsx'
 
+// Raw source strings, translated at render time — t() here would freeze the language at import.
 const TOOLS: [RegExp, LucideIcon, string][] = [
   [/^(terminal|shell|process|bash)/, SquareTerminal, 'Термінал'],
   [/search/, Search, 'Пошук'],
@@ -49,16 +51,17 @@ function prettyTool(tool: string) {
 }
 
 export function toolMeta(tool: string): [LucideIcon, string] {
-  if (!tool.startsWith('mcp__')) for (const [re, icon, label] of TOOLS) if (re.test(tool)) return [icon, label]
+  if (!tool.startsWith('mcp__')) for (const [re, icon, label] of TOOLS) if (re.test(tool)) return [icon, t(label)]
   return [Wrench, prettyTool(tool)]
 }
 
 export function formatDuration(ms: number) {
   const s = Math.max(0, Math.round(ms / 1000))
-  if (s < 60) return `${s} с`
+  if (s < 60) return t('{s} с', { s })
   const m = Math.floor(s / 60)
-  if (m < 60) return `${m} хв ${s % 60} с`
-  return `${Math.floor(m / 60)} год ${m % 60} хв`
+  if (m < 60) return t('{m} хв {s} с', { m, s: s % 60 })
+  const h = Math.floor(m / 60)
+  return t('{h} год {m} хв', { h, m: m % 60 })
 }
 
 function useNow(active: boolean) {
@@ -113,7 +116,7 @@ function ActivityRow({ p }: { p: Part }) {
       <div className={`act-row act-tool is-${p.status}`}>
         <div className="act-line">
           <span className="act-icon">{p.status === 'running' ? <Loader2 size={15} className="spin" /> : <Users size={15} />}</span>
-          <span className="act-label">Помічник</span>
+          <span className="act-label">{t('Помічник')}</span>
           <span className="act-preview">{p.summary || p.goal}</span>
         </div>
       </div>
@@ -123,7 +126,7 @@ function ActivityRow({ p }: { p: Part }) {
     return (
       <div className="act-row act-steer">
         <MessageSquarePlus size={15} />
-        <span>Ти додав: {p.text}</span>
+        <span>{t('Ти додав: {text}', { text: p.text })}</span>
       </div>
     )
   }
@@ -153,20 +156,20 @@ export function Activity({ m, parts, active }: { m: Message; parts: Part[]; acti
     | undefined
   const title = active
     ? m.status === 'queued'
-      ? 'У черзі'
+      ? t('У черзі')
       : m.status === 'stopping'
-        ? 'Зупиняю'
+        ? t('Зупиняю')
         : current
           ? toolMeta(current.tool)[1]
-          : 'Працює'
-    : `Працював ${formatDuration(elapsed)}`
+          : t('Працює')
+    : t('Працював {time}', { time: formatDuration(elapsed) })
   return (
     <div className={`activity ${open ? 'is-open' : ''}`}>
       <button type="button" className="activity-head" onClick={() => setOpen((o) => !o)}>
         <span className={`activity-title ${active ? 'shimmer' : ''}`}>{title}</span>
         <span className="activity-meta">
           {active && ` · ${formatDuration(elapsed)}`}
-          {steps > 0 && ` · ${steps} ${plural(steps, 'дія', 'дії', 'дій')}`}
+          {steps > 0 && ` · ${steps} ${plural(steps, t('дія'), t('дії'), t('дій'))}`}
         </span>
         {parts.length > 0 && <ChevronRight size={16} className="activity-chevron" />}
       </button>

@@ -1,5 +1,6 @@
 import { Bell, BellOff, CalendarClock, Loader2, MessageSquareText, Share, ShieldAlert, SquarePlus } from 'lucide-react'
 import { useEffect, useState, type ReactNode } from 'react'
+import { t } from '../i18n/index.ts'
 import * as push from '../push.ts'
 import type { PushSettings } from '../shared.ts'
 import { Sheet } from './ui/Sheet.tsx'
@@ -59,7 +60,7 @@ export function Notifications({ onClose }: { onClose: () => void }) {
   }
 
   return (
-    <Sheet title="Сповіщення" onClose={onClose}>
+    <Sheet title={t('Сповіщення')} onClose={onClose}>
 
         {state === 'loading' && (
           <div className="jobs-loading">
@@ -72,24 +73,24 @@ export function Notifications({ onClose }: { onClose: () => void }) {
             <div className="notif-badge">
               <Bell size={28} />
             </div>
-            <p>На iPhone сповіщення працюють лише в застосунку з Початкового екрана. Це займе пів хвилини:</p>
+            <p>{t('На iPhone сповіщення працюють лише в застосунку з Початкового екрана. Це займе пів хвилини:')}</p>
             <ol className="steps">
               <li>
                 <span className="step-n">1</span>
                 <span>
-                  Натисни <Share size={16} className="inline-icon" /> <b>Поділитися</b> внизу Safari
+                  {t('Натисни')} <Share size={16} className="inline-icon" /> <b>{t('Поділитися')}</b> {t('внизу Safari')}
                 </span>
               </li>
               <li>
                 <span className="step-n">2</span>
                 <span>
-                  Обери <SquarePlus size={16} className="inline-icon" /> <b>На Початковий екран</b>
+                  {t('Обери')} <SquarePlus size={16} className="inline-icon" /> <b>{t('На Початковий екран')}</b>
                 </span>
               </li>
               <li>
                 <span className="step-n">3</span>
                 <span>
-                  Відкрий <b>Hermes</b> з іконки й увімкни сповіщення тут
+                  {t('Відкрий')} <b>Hermes</b> {t('з іконки й увімкни сповіщення тут')}
                 </span>
               </li>
             </ol>
@@ -101,7 +102,7 @@ export function Notifications({ onClose }: { onClose: () => void }) {
             <div className="notif-badge is-muted">
               <BellOff size={28} />
             </div>
-            <p>Цей браузер не підтримує веб-сповіщення.</p>
+            <p>{t('Цей браузер не підтримує веб-сповіщення.')}</p>
           </div>
         )}
 
@@ -111,8 +112,8 @@ export function Notifications({ onClose }: { onClose: () => void }) {
               <BellOff size={28} />
             </div>
             <p>
-              Сповіщення заборонені для цього сайту. Дозволь їх у налаштуваннях{' '}
-              {push.isIOS() ? 'iPhone: Параметри → Сповіщення → Hermes' : 'браузера (значок замка біля адреси)'} і відкрий це вікно знову.
+              {t('Сповіщення заборонені для цього сайту. Дозволь їх у налаштуваннях')}{' '}
+              {push.isIOS() ? t('iPhone: Параметри → Сповіщення → Hermes') : t('браузера (значок замка біля адреси)')} {t('і відкрий це вікно знову.')}
             </p>
           </div>
         )}
@@ -122,7 +123,7 @@ export function Notifications({ onClose }: { onClose: () => void }) {
             <div className="notif-badge">
               <Bell size={28} />
             </div>
-            <p>Дізнавайся, коли Hermes закінчив задачу або чекає на твій дозвіл, навіть коли чат закритий.</p>
+            <p>{t('Дізнавайся, коли Hermes закінчив задачу або чекає на твій дозвіл, навіть коли чат закритий.')}</p>
             <button
               type="button"
               className="btn btn-primary btn-wide"
@@ -134,7 +135,7 @@ export function Notifications({ onClose }: { onClose: () => void }) {
                 })
               }
             >
-              {busy === 'enable' ? <Loader2 size={18} className="spin" /> : 'Увімкнути на цьому пристрої'}
+              {busy === 'enable' ? <Loader2 size={18} className="spin" /> : t('Увімкнути на цьому пристрої')}
             </button>
           </div>
         )}
@@ -144,29 +145,29 @@ export function Notifications({ onClose }: { onClose: () => void }) {
             <div className="notif-list">
               <Row
                 icon={<MessageSquareText size={18} />}
-                title="Відповіді"
-                hint="Hermes закінчив задачу в чаті, який зараз не відкритий"
+                title={t('Відповіді')}
+                hint={t('Hermes закінчив задачу в чаті, який зараз не відкритий')}
                 on={settings.replies}
                 onChange={(v) => toggle('replies', v)}
               />
               <Row
                 icon={<ShieldAlert size={18} />}
-                title="Дозволи й уточнення"
-                hint="Hermes чекає на рішення. На Mac можна відповісти просто зі сповіщення"
+                title={t('Дозволи й уточнення')}
+                hint={t('Hermes чекає на рішення. На Mac можна відповісти просто зі сповіщення')}
                 on={settings.prompts}
                 onChange={(v) => toggle('prompts', v)}
               />
               <Row
                 icon={<CalendarClock size={18} />}
-                title="Розклад"
-                hint="Hermes надіслав у чат результат задачі за розкладом"
+                title={t('Розклад')}
+                hint={t('Hermes надіслав у чат результат задачі за розкладом')}
                 on={settings.jobs}
                 onChange={(v) => toggle('jobs', v)}
               />
             </div>
             <div className="notif-actions">
-              <button type="button" className="btn" disabled={busy === 'test'} onClick={() => void run('test', async () => { await push.test(); setMsg('Надіслано — перевір сповіщення') })}>
-                {busy === 'test' ? <Loader2 size={16} className="spin" /> : 'Надіслати тестове'}
+              <button type="button" className="btn" disabled={busy === 'test'} onClick={() => void run('test', async () => { await push.test(); setMsg(t('Надіслано — перевір сповіщення')) })}>
+                {busy === 'test' ? <Loader2 size={16} className="spin" /> : t('Надіслати тестове')}
               </button>
               <button
                 type="button"
@@ -180,10 +181,10 @@ export function Notifications({ onClose }: { onClose: () => void }) {
                   })
                 }
               >
-                Вимкнути
+                {t('Вимкнути')}
               </button>
             </div>
-            <p className="notif-foot">Налаштування діють лише для цього пристрою.</p>
+            <p className="notif-foot">{t('Налаштування діють лише для цього пристрою.')}</p>
           </>
         )}
         {msg && <div className="notif-msg">{msg}</div>}

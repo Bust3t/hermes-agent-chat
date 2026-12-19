@@ -6,6 +6,7 @@ import remarkGfm from 'remark-gfm'
 import { emit } from '../bus.ts'
 import { linkifyNotes, notePath, useNoteIndex } from '../kb.ts'
 import { shortUrl } from '../links.ts'
+import { t } from '../i18n/index.ts'
 
 function textOf(node: ReactNode): string {
   if (node == null || typeof node === 'boolean') return ''
@@ -15,7 +16,7 @@ function textOf(node: ReactNode): string {
   return ''
 }
 
-export function CopyButton({ text, label = 'Копіювати', className = '' }: { text: string; label?: string; className?: string }) {
+export function CopyButton({ text, label = t('Копіювати'), className = '' }: { text: string; label?: string; className?: string }) {
   const [done, setDone] = useState(false)
   return (
     <button
@@ -43,8 +44,8 @@ const components: Components = {
     return (
       <div className="code-block">
         <div className="code-head">
-          <span>{lang || 'код'}</span>
-          <CopyButton text={textOf(children).replace(/\n$/, '')} label="Копіювати код" />
+          <span>{lang || t('код')}</span>
+          <CopyButton text={textOf(children).replace(/\n$/, '')} label={t('Копіювати код')} />
         </div>
         <pre>{children}</pre>
       </div>
@@ -125,8 +126,8 @@ function MdImage({ src, alt }: { src: string; alt: string }) {
     <button type="button" className="md-image-gate" onClick={() => setShown(true)} title={src}>
       <ImageOff size={16} />
       <span>
-        Картинка з <b>{host}</b>
-        {alt ? ` · ${alt}` : ''} — показати
+        {t('Картинка з')} <b>{host}</b>
+        {alt ? ` · ${alt}` : ''} — {t('показати')}
       </span>
     </button>
   )
@@ -136,9 +137,9 @@ function MdImage({ src, alt }: { src: string; alt: string }) {
 function obsidianTitle(href: string): string {
   try {
     const file = new URL(href).searchParams.get('file') ?? ''
-    return file.split('/').pop()?.replace(/\.md$/i, '') || 'Нотатка'
+    return file.split('/').pop()?.replace(/\.md$/i, '') || t('Нотатка')
   } catch {
-    return 'Нотатка'
+    return t('Нотатка')
   }
 }
 

@@ -47,6 +47,7 @@ import {
   siWordpress,
 } from 'simple-icons'
 import type { Plugin, PluginStatus } from './shared.ts'
+import { t } from './i18n/index.ts'
 
 /** Гліфи брендів із simple-icons (решта — іконка з сайту сервісу або літера). */
 export const BRAND_ICONS: Record<string, SimpleIcon> = {
@@ -140,7 +141,7 @@ export const STATUS_TEXT: Record<PluginStatus, string> = {
 /** Підпис у списку: опис із каталогу або, для свого сервера, звідки він. */
 export function pluginSubtitle(p: Plugin) {
   if (p.description) return p.description
-  return p.transport === 'stdio' ? 'Свій сервер на цьому комп’ютері' : p.host ? `Свій сервер · ${p.host}` : 'Свій сервер'
+  return p.transport === 'stdio' ? t('Свій сервер на цьому комп’ютері') : p.host ? t('Свій сервер · {host}', { host: p.host }) : t('Свій сервер')
 }
 
 /** Поле, яке не варто показувати відкритим текстом. */

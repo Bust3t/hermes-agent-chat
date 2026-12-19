@@ -6,6 +6,7 @@ import { useAutosize } from '../hooks/useAutosize.ts'
 import { cardedUrls, dropCardedUrls, findUrls } from '../links.ts'
 import { usePrefs } from '../prefs.ts'
 import type { Message, Part } from '../shared.ts'
+import { dateTimeFmt, t } from '../i18n/index.ts'
 import { AnswerLinks, LinkPreviews, LinkText } from './Links.tsx'
 import { CopyButton, Markdown } from './Markdown.tsx'
 import { Activity } from './message/Activity.tsx'
@@ -99,7 +100,7 @@ function UserMessage({ m }: { m: Message }) {
                 setDraft(m.text)
               }}
             >
-              Скасувати
+              {t('Скасувати')}
             </button>
             <button
               type="button"
@@ -115,7 +116,7 @@ function UserMessage({ m }: { m: Message }) {
                 }
               }}
             >
-              {busy ? <Loader2 size={16} className="spin" /> : 'Надіслати'}
+              {busy ? <Loader2 size={16} className="spin" /> : t('Надіслати')}
             </button>
           </div>
         </div>
@@ -142,7 +143,7 @@ function UserMessage({ m }: { m: Message }) {
         <div className="msg-actions msg-actions-user">
           {canEdit && (
             <ActionButton
-              label="Редагувати"
+              label={t('Редагувати')}
               onClick={() => {
                 setDraft(m.text)
                 setEditing(true)
@@ -180,8 +181,6 @@ function splitParts(m: Message): { activity: Part[]; answer: string } {
 
 const DAY = 86400_000
 const dayStart = (t: number) => new Date(new Date(t).toDateString()).getTime()
-const timeFmt = new Intl.DateTimeFormat('uk', { hour: '2-digit', minute: '2-digit' })
-const dateFmt = new Intl.DateTimeFormat('uk', { weekday: 'short', day: 'numeric', month: 'short' })
 
 /** Розділювач потрібен між повідомленнями різних днів або з перервою понад 3 години. */
 export function needsTimeSeparator(prev: Message | undefined, m: Message): boolean {
@@ -192,10 +191,10 @@ export function needsTimeSeparator(prev: Message | undefined, m: Message): boole
 export function TimeSeparator({ at }: { at: number }) {
   const today = dayStart(Date.now())
   const day = dayStart(at)
-  const label = day === today ? 'Сьогодні' : day === today - DAY ? 'Учора' : dateFmt.format(at)
+  const label = day === today ? t('Сьогодні') : day === today - DAY ? t('Учора') : dateTimeFmt({ weekday: 'short', day: 'numeric', month: 'short' }).format(at)
   return (
     <div className="time-sep">
-      <b>{label}</b> о {timeFmt.format(at)}
+      <b>{label}</b> {t('о')} {dateTimeFmt({ hour: '2-digit', minute: '2-digit' }).format(at)}
     </div>
   )
 }
@@ -207,15 +206,15 @@ function BtwCard({ p }: { p: Extract<Part, { type: 'btw' }> }) {
       <div className="btw-q">
         <MessageCircleQuestion size={15} />
         <span>
-          <b>До речі:</b> {p.question}
+          <b>{t('До речі:')}</b> {p.question}
         </span>
       </div>
       {p.state === 'pending' ? (
         <div className="btw-wait">
-          <Loader2 size={14} className="spin" /> Hermes відповідає, задача триває…
+          <Loader2 size={14} className="spin" /> {t('Hermes відповідає, задача триває…')}
         </div>
       ) : p.state === 'error' ? (
-        <div className="btw-error">Не вдалося відповісти{p.answer ? `: ${p.answer}` : ''}</div>
+        <div className="btw-error">{t('Не вдалося відповісти')}{p.answer ? `: ${p.answer}` : ''}</div>
       ) : (
         <div className="btw-a">
           <Markdown text={p.answer ?? ''} />
@@ -265,7 +264,7 @@ function AssistantMessage({ m }: { m: Message }) {
       {!active && <JobChips parts={m.parts} />}
       {!active && answer && <AnswerLinks text={answer} />}
       <Attachments items={m.attachments} side="assistant" />
-      {m.status === 'cancelled' && <div className="msg-note">Зупинено</div>}
+      {m.status === 'cancelled' && <div className="msg-note">{t('Зупинено')}</div>}
       {m.error && (
         <div className="msg-error">
           <AlertTriangle size={16} />
@@ -278,10 +277,10 @@ function AssistantMessage({ m }: { m: Message }) {
           {answer && !isPublicView() && <SpeakButton messageId={m.id} />}
           {actions?.enabled && m.turn && (
             <>
-              <ActionButton label="Повторити" onClick={() => actions.retry(m)}>
+              <ActionButton label={t('Повторити')} onClick={() => actions.retry(m)}>
                 <RotateCcw size={16} />
               </ActionButton>
-              <ActionButton label="Нова гілка звідси" onClick={() => actions.branch(m)}>
+              <ActionButton label={t('Нова гілка звідси')} onClick={() => actions.branch(m)}>
                 <GitBranch size={16} />
               </ActionButton>
             </>
@@ -290,7 +289,7 @@ function AssistantMessage({ m }: { m: Message }) {
             <span className="msg-meta">
               {m.model}
               {m.model && m.usage?.total_tokens ? ' · ' : ''}
-              {m.usage?.total_tokens ? `${Math.round(m.usage.total_tokens / 100) / 10}k токенів` : ''}
+              {m.usage?.total_tokens ? t('{n}k токенів', { n: Math.round(m.usage.total_tokens / 100) / 10 }) : ''}
             </span>
           )}
         </div>
