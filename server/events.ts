@@ -1,7 +1,7 @@
 // Події для відкритих вкладок (SSE): нові повідомлення, зміни чатів, списків і бази знань.
 import type { ServerResponse } from 'node:http'
 import type { Chat, ServerEvent } from '../src/shared.ts'
-import { type ChatRow, getChat, publicChat as rawPublicChat } from './db.ts'
+import { type ChatRow, getChat, publicChat as rawPublicChat, publicMessage, type MessageRow } from './db.ts'
 import type { Ctx } from './http.ts'
 import { jobsForChat, refreshJobLinks } from './jobLinks.ts'
 import { isMuted } from './push.ts'
@@ -22,6 +22,16 @@ export function publicChat(c: ChatRow): Chat {
 export function emitChat(chatId: string) {
   const chat = getChat(chatId)
   if (chat) emit({ type: 'chat', chat: publicChat(chat) })
+}
+
+/** Повідомлення, що з'явилось поза живим ходом (імпорт/довантаження із сесії gateway). */
+export function emitImported(m: MessageRow) {
+  emit({ type: 'message', message: publicMessage(m) })
+}
+
+/** Уся історія чата замінена (перенос із gateway): клієнт має очистити локальну копію. */
+export function emitChatReset(chatId: string) {
+  emit({ type: 'chat-reset', chatId })
 }
 
 /** Перечитати прив'язку задач до чатів і оновити в клієнтів чати, де вона змінилась. */

@@ -6,6 +6,8 @@ owner-only сокет, WebSocket /api/ws) і перекладає JSON-RPC у р
   Node → міст:  {"id": 1, "method": "prompt.submit", "params": {...}, "timeout": 30}
                 {"id": 2, "http": {"method": "GET", "path": "/api/mcp/catalog", "body": null}, "timeout": 30}
                 {"id": 3, "catalog": "notion"}   — блок mcp_servers.<name>, який Hermes записав би для запису каталогу
+                {"id": 4, "transcript": {"session_id": "…", "limit": 500, "offset": 0, "latest": false}}
+                                                  — повний транскрипт сесії (DISPLAY + ланцюжок до компакції)
                 {"respond": "<id запиту gateway>", "result": {...}}   — відповідь на server→client запит
   міст → Node:  {"ready": true}
                 {"id": 1, "result": {...}}  або  {"id": 1, "error": {"reason": "...", "code": .., "data": {..}}}
@@ -115,6 +117,45 @@ async def handle_catalog(msg):
         await out({"id": msg.get("id"), "error": {"reason": type(exc).__name__, "message": str(exc)[:300]}})
 
 
+# ------------------------------------------------------------------ повний транскрипт сесії
+# session.history повертає лише актуальне вікно (після компакції — один поточний хід).
+# Десктопний клієнт історію читає з репозиторію Hermes із view=DISPLAY + include_lineage —
+# той самий набір рядків дає повний ланцюжок аж до компакції. Відкриття ТІЛЬКИ для читання:
+# reader ніколи не створює, не мігрує й не редагує базу.
+def _transcript_page(session_id, limit, offset, latest):
+    from persistence_assembly import open_persistence_reader
+    from persistence.conversation.messages import TranscriptRead, TranscriptView
+
+    with open_persistence_reader(get_hermes_home()) as store:
+        page = store.messages.read_transcript_page(
+            session_id,
+            TranscriptRead(
+                view=TranscriptView.DISPLAY,
+                limit=limit,
+                offset=offset,
+                latest=latest,
+                include_lineage=True,
+            ),
+        )
+        return {"rows": [row.as_wire_row() for row in page.rows], "has_more": bool(page.has_more)}
+
+
+async def handle_transcript(msg):
+    rid = msg.get("id")
+    req = msg["transcript"]
+    try:
+        result = await asyncio.to_thread(
+            _transcript_page,
+            req["session_id"],
+            req.get("limit"),
+            int(req.get("offset") or 0),
+            bool(req.get("latest")),
+        )
+        await out({"id": rid, "result": result})
+    except Exception as exc:
+        await out({"id": rid, "error": {"reason": type(exc).__name__, "message": str(exc)[:300]}})
+
+
 async def handle_http(msg):
     rid = msg.get("id")
     req = msg["http"]
@@ -179,6 +220,8 @@ async def pump_stdin(client):
             asyncio.create_task(handle_http(msg))
         elif "catalog" in msg:
             asyncio.create_task(handle_catalog(msg))
+        elif "transcript" in msg:
+            asyncio.create_task(handle_transcript(msg))
         elif "method" in msg:
             asyncio.create_task(handle(client, msg))
 

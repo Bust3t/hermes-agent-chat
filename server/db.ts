@@ -71,6 +71,14 @@ db.exec(`
     path TEXT NOT NULL,
     created_at INTEGER NOT NULL
   );
+  CREATE TABLE IF NOT EXISTS sync_marks (
+    chat_id TEXT PRIMARY KEY REFERENCES chats(id) ON DELETE CASCADE,
+    session_id TEXT NOT NULL,
+    last_row_id INTEGER NOT NULL DEFAULT 0,
+    msg_count INTEGER NOT NULL DEFAULT -1,
+    rebuild INTEGER NOT NULL DEFAULT 0,
+    updated_at INTEGER NOT NULL
+  );
 `)
 
 // ---------- Міграції ----------
@@ -107,6 +115,19 @@ const MIGRATIONS: (() => void)[] = [
     db.exec(`ALTER TABLE chats ADD COLUMN read_at INTEGER NOT NULL DEFAULT 0`)
     db.prepare('UPDATE chats SET read_at = ?').run(Date.now())
   },
+  // 4: watermark синхронізації із сесіями gateway. Наявні native-чати отримують одноразовий
+  // rebuild (rebuild=1): старий імпорт зберігав лише текст, новий відновлює ще й кроки (інструменти).
+  () =>
+    db
+      .prepare(
+        `INSERT INTO sync_marks (chat_id, session_id, last_row_id, msg_count, rebuild, updated_at)
+         SELECT id, session_id, 0, -1, 1, ? FROM chats WHERE engine = 'native'`,
+      )
+      .run(Date.now()),
+  // 5: джерело історії — повний транскрипт сесії (DISPLAY + ланцюжок до компакції). Імпорти,
+  // зроблені із session.history (лише актуальне вікно), можуть бути вкорочені — одноразовий
+  // rebuild усіх marks. Чати з власними ходами веб-чату не перебудовуються (hasOwnTurns) — лише довантаження.
+  () => db.prepare('UPDATE sync_marks SET rebuild = 1, updated_at = ?').run(Date.now()),
 ]
 
 function migrate() {
@@ -226,6 +247,38 @@ export function getChatBySession(sessionId: string): ChatRow | null {
 
 export function deleteMessagesFrom(chatId: string, createdAt: number) {
   db.prepare('DELETE FROM messages WHERE chat_id = ? AND created_at >= ?').run(chatId, createdAt)
+}
+
+export type SyncMark = { chatId: string; sessionId: string; lastRowId: number; msgCount: number; rebuild: boolean }
+
+/** Позначка синхронізації чата із gateway-сесією (watermark для довантаження нових ходів). */
+export function getSyncMark(chatId: string): SyncMark | null {
+  const r = db
+    .prepare('SELECT chat_id, session_id, last_row_id, msg_count, rebuild FROM sync_marks WHERE chat_id = ?')
+    .get(chatId) as Row | undefined
+  if (!r) return null
+  return {
+    chatId: str(r.chat_id),
+    sessionId: str(r.session_id),
+    lastRowId: Number(r.last_row_id),
+    msgCount: Number(r.msg_count),
+    rebuild: r.rebuild === 1,
+  }
+}
+
+export function setSyncMark(chatId: string, sessionId: string, lastRowId: number, msgCount: number) {
+  db
+    .prepare(
+      `INSERT INTO sync_marks (chat_id, session_id, last_row_id, msg_count, rebuild, updated_at)
+       VALUES (?, ?, ?, ?, 0, ?)
+       ON CONFLICT(chat_id) DO UPDATE SET
+         session_id = excluded.session_id,
+         last_row_id = excluded.last_row_id,
+         msg_count = excluded.msg_count,
+         rebuild = 0,
+         updated_at = excluded.updated_at`,
+    )
+    .run(chatId, sessionId, lastRowId, msgCount, Date.now())
 }
 
 export function updateChat(

@@ -174,6 +174,8 @@ export type ServerEvent =
   | { type: 'message'; message: Message }
   | { type: 'chat'; chat: Chat }
   | { type: 'chat-deleted'; chatId: string }
+  /** Уся історія чата замінена на сервері (перенос із gateway-сесії): очисити локальну копію. */
+  | { type: 'chat-reset'; chatId: string }
   | { type: 'lists'; lists: ChatList[] }
   /** Hermes змінив нотатки в базі знань. */
   | { type: 'kb'; paths: string[] }

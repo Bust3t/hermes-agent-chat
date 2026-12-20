@@ -27,3 +27,27 @@ Read `CONTRIBUTING.md` (setup, checks) and `docs/ARCHITECTURE.md` (how the piece
   `application/json`. GET never changes anything.
 - Do not weaken the CSP in `PAGE_HEADERS` (`server/http.ts`) or the `DENY` list in `server/media.ts`.
 - See `SECURITY.md` for the threat model.
+
+## Local fork specifics (Windows) — added 2026-12-20, local working-tree change
+
+This clone is `Bust3t/hermes-agent-chat` (origin), forked from `taral14/hermes-agent-chat` (upstream),
+with Windows patches committed on top. Full runbook: Hermes skill `hermes-agent-chat-windows`.
+
+### Commands
+
+| Task | Command |
+| --- | --- |
+| Run server (dev) | `npm run dev` (node type-stripping; server files need no build) |
+| Frontend build | `npm run build` → `dist/` |
+| Full gate before commit | `npm run check` (typecheck + oxlint + node:test + build) |
+| Health | `curl -i http://127.0.0.1:5190/api/ping` → 204 |
+| Restart server | PID: `netstat -ano \| findstr :5190 \| findstr LISTENING`; kill: `MSYS_NO_PATHCONV=1 taskkill /F /PID <pid>`; relaunch: `wscript "%APPDATA%\Microsoft\Windows\Start Menu\Programs\Startup\hermes-chat.vbs"` |
+
+### Rules that bite
+
+- **Restart the server after every `npm run build`** — it caches `dist/index.html` at startup and serves a broken page otherwise.
+- Verify UI changes at `http://127.0.0.1:5190` (origin), not the tunnel — Cloudflare edge caches immutable assets for a year.
+- After `git merge upstream/main`: verify the four local patches survived (`.env` `HERMES_PYTHON` → hermes tools python; `server/gateway.ts` win32 `PYTHONPATH`+`cwd`; `server/bridge.py` `pump_stdin` daemon-thread queue; `.env` `NODE_ENV=production`), then `npm ci && npm run build` and restart.
+- After a Hermes app update: the versioned `HERMES_AGENT_DIR` and tools-python paths in `.env` change — refresh them.
+- `src/i18n`: module-level constants must hold raw Ukrainian keys and wrap with `t()` at render time; `prefs.ts` must not import i18n (circular TDZ crash); `src/api.ts` `confirm: 'видалити'` is a server-protocol token — never translate.
+- Never print or copy the login password — it lives only in `config.yaml`.

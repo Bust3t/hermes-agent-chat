@@ -32,6 +32,19 @@ export type GatewayEvent = {
 /** Відповідь HTTP-маршруту gateway: тіло — JSON, якщо воно розібралось, інакше текст. */
 export type HttpReply<T = unknown> = { status: number; body: T }
 
+/** Рядок транскрипту сесії (as_wire_row): user/assistant — content, tool — tool_name + content-результат. */
+export type WireRow = {
+  id?: number
+  role?: string
+  content?: string
+  tool_name?: string
+  tool_call_id?: string
+  timestamp?: number
+  display_kind?: string
+  display_metadata?: { submission_id?: string } | null
+}
+export type TranscriptPage = { rows: WireRow[]; has_more: boolean }
+
 export type ServerRequest = { id: string; method: string; params: Record<string, unknown> }
 
 type Pending = { resolve: (v: unknown) => void; reject: (e: Error) => void; timer: NodeJS.Timeout }
@@ -183,6 +196,12 @@ class Gateway {
   /** Блок mcp_servers.<name> для запису каталогу Hermes (з фільтром інструментів), без запису в конфіг. */
   async catalogConfig(name: string): Promise<Record<string, unknown>> {
     return this.call({ catalog: name }, `каталог ${name}`, 30_000)
+  }
+
+  /** Повний транскрипт сесії (DISPLAY + ланцюжок до компакції) — те, з чого десктоп читає історію.
+   *  latest=false + offset: сторінки від початку; latest=true: остання сторінка. */
+  async transcriptPage(sessionId: string, limit: number, offset: number, latest: boolean): Promise<TranscriptPage> {
+    return this.call({ transcript: { session_id: sessionId, limit, offset, latest } }, 'transcript', 60_000)
   }
 
   private async call<T>(payload: Record<string, unknown>, what: string, timeoutMs: number): Promise<T> {

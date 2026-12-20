@@ -120,6 +120,11 @@ export function useChats(enabled: boolean, events: Events) {
         const p = pending.current.get(e.chat.id)
         if (p) p.chat = e.chat
         putChat(e.chat)
+      } else if (e.type === 'chat-reset') {
+        // Історію заміщено на сервері: локальну копію чистимо, далі її наповнять події message.
+        const p = pending.current.get(e.chatId)
+        if (p) p.messages = []
+        setMessages((all) => (all[e.chatId] ? { ...all, [e.chatId]: [] } : all))
       } else if (e.type === 'lists') {
         setLists(e.lists)
       } else if (e.type === 'kb') {
