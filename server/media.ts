@@ -222,7 +222,7 @@ export function sweepUploads(minAgeMs = 24 * 3600_000, only?: Set<string>) {
     if (only && !only.has(u.id)) continue
     const dir = dirname(u.path)
     // Only our data/uploads/<id>/ folders, nothing outside the storage.
-    if (resolve(dir).startsWith(resolve(UPLOAD_DIR) + '/')) rmSync(dir, { recursive: true, force: true })
+    if (normPath(resolve(dir)).startsWith(normPath(resolve(UPLOAD_DIR)) + '/')) rmSync(dir, { recursive: true, force: true })
     deleteUploadRow(u.id)
     freed += u.size
   }
