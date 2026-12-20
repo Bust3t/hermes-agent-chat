@@ -28,7 +28,7 @@
     "setup:vault-mirror": "sh scripts/install-vault-mirror.sh",
     "typecheck": "tsc --noEmit -p tsconfig.app.json && tsc --noEmit -p tsconfig.node.json && tsc --noEmit -p tsconfig.test.json",
     "lint": "oxlint src server scripts test",
-    "test": "node --disable-warning=ExperimentalWarning --test --test-reporter=spec 'test/**/*.test.ts'",
+    "test": "node --disable-warning=ExperimentalWarning --test --test-reporter=spec test/",
     "check": "npm run typecheck && npm run lint && npm test && npm run build"
   },
   "engines": {

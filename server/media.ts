@@ -93,6 +93,8 @@ const HOME = homedir()
 /** Secrets are never served, even if the model mentioned them. */
 // Files with secrets that Hermes will never attach, even if a foreign page asks it to.
 // The i flag: the macOS filesystem is case-insensitive, so /.SSH/ is the same as /.ssh/.
+// DENY patterns use forward slashes; Windows real paths use backslashes. Normalize so both match.
+const normPath = (f: string) => f.replace(/\\/g, '/')
 const DENY = [
   /\/\.ssh\//i,
   /\/\.gnupg\//i,
@@ -106,8 +108,8 @@ const DENY = [
   /\/\.hermes\/(\.env|\.api_server_key|auth\.json|google_(client_secret|token)\.json|config\.yaml|pairing\/|platforms\/)/i,
   /\/\.codex\/(auth\.json|config\.toml)/i,
   /\/\.claude(\.json|\/\.credentials)/i,
-  new RegExp(`^${escapeRe(resolve(DATA_DIR))}/(\\.session-secret|\\.vapid\\.json|\\.hermes-hook-token|chat\\.db)`, 'i'),
-  new RegExp(`^${escapeRe(HERMES_HOME)}/(\\.env|\\.api_server_key|auth\\.json|google_(client_secret|token)\\.json|config\\.yaml|pairing/|platforms/)`, 'i'),
+  new RegExp(`^${escapeRe(normPath(resolve(DATA_DIR)))}/(\\.session-secret|\\.vapid\\.json|\\.hermes-hook-token|chat\\.db)`, 'i'),
+  new RegExp(`^${escapeRe(normPath(HERMES_HOME))}/(\\.env|\\.api_server_key|auth\\.json|google_(client_secret|token)\\.json|config\\.yaml|pairing/|platforms/)`, 'i'),
   /\/Library\/Keychains\//i,
   /\/Library\/Cookies\//i,
   /\/Library\/Containers\/com\.apple\.Safari\//i,
@@ -126,7 +128,7 @@ function usable(p: string): string | null {
   } catch {
     return null
   }
-  const denied = (f: string) => DENY.some((re) => re.test(f)) || f.toLowerCase().startsWith(resolve(UPLOAD_DIR).toLowerCase())
+  const denied = (f: string) => DENY.some((re) => re.test(normPath(f))) || normPath(f).toLowerCase().startsWith(normPath(resolve(UPLOAD_DIR)).toLowerCase())
   if (denied(asked) || denied(full)) return null
   try {
     const st = statSync(full)
@@ -139,9 +141,9 @@ function usable(p: string): string | null {
 // MEDIA:/path, MEDIA: `/path with spaces`, MEDIA:"/path"
 const TAG_RE = /MEDIA:\s*(?:`([^`\n]+)`|"([^"\n]+)"|'([^'\n]+)'|(\S+))/g
 // A line consisting only of an absolute path (possibly in quotes, in code or as a link).
-const LINE_RE = /^[ \t>*_-]*[`"'(<]?((?:~|\/)[^\n`"'<>()]*?\.[A-Za-z0-9]{1,5})[`"')>]?[ \t*_.]*$/gm
+const LINE_RE = /^[ \t>*_-]*[`"'(<]?((?:~|[A-Za-z]:[\\/]|\/)[^\n`"'<>()]*?\.[A-Za-z0-9]{1,5})[`"')>]?[ \t*_.]*$/gm
 // A path without spaces at the end of a line: "Archive ready: /…/cards.zip". The boundary before it is a space, a colon or a dash.
-const TAIL_RE = /(^|[\s:—–])[`"']?((?:~\/|\/)[^\s`"'<>()]+\.[A-Za-z0-9]{1,5})[`"']?[.,;!?]*[ \t]*$/gm
+const TAIL_RE = /(^|[\s:—–])[`"']?((?:~\/|[A-Za-z]:[\\/]|\/)[^\s`"'<>()]+\.[A-Za-z0-9]{1,5})[`"']?[.,;!?]*[ \t]*$/gm
 // We attach only "results" this way (archives, documents, media). Text files at the end of a sentence are usually
 // a work report ("updated …/SKILL.md"), not a file for the person; those are still attached by MEDIA: or a standalone line.
 const TAIL_SKIP = new Set(['.md', '.txt', '.json', '.html'])
@@ -197,7 +199,7 @@ async function copyIn(id: string, path: string, name: string) {
 }
 
 export function collectMedia(text: string): { attachments: Attachment[]; text: string } {
-  if (!text || (!text.includes('MEDIA:') && !text.includes('/'))) return { attachments: [], text }
+  if (!text || (!text.includes('MEDIA:') && !text.includes('/') && !text.includes('\\'))) return { attachments: [], text }
   const { paths, text: cleaned } = extractMedia(text)
   const attachments: Attachment[] = []
   for (const p of paths) {
