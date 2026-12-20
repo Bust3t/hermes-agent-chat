@@ -1,22 +1,22 @@
 name: webchat
-label: Веб-чат
+label: Web chat
 kind: platform
 version: 1.0.0
 description: >
-  Власний веб-чат як адреса доставки Hermes. Лише надсилання: результати задач
-  за розкладом (deliver=webchat) і інструмент send_message потрапляють у чат повідомленнями з пушем.
-  Розмови з чатом ідуть окремо, через рідний протокол gateway.
+  A self-hosted web chat as a Hermes delivery address. Send-only: results of scheduled
+  jobs (deliver=webchat) and the send_message tool arrive in the chat as messages with a push.
+  Conversations with the chat go separately, over the gateway's native protocol.
 author: hermes-chat
 optional_env:
   - name: WEBCHAT_URL
-    description: "Адреса хука чату (за замовчуванням http://127.0.0.1:5190/api/hooks/hermes)"
-    prompt: "URL хука веб-чату"
+    description: "The chat hook address (default http://127.0.0.1:5190/api/hooks/hermes)"
+    prompt: "Web chat hook URL"
     password: false
   - name: WEBCHAT_TOKEN_FILE
-    description: "Файл із ключем хука (data/.hermes-hook-token у теці чату)"
-    prompt: "Шлях до ключа"
+    description: "File with the hook token (data/.hermes-hook-token in the chat directory)"
+    prompt: "Path to the token file"
     password: false
   - name: WEBCHAT_HOME_CHANNEL
-    description: "Канал за замовчуванням (schedule — чат «Розклад»)"
-    prompt: "Канал за замовчуванням"
+    description: "Default channel (schedule — the \"Schedule\" chat)"
+    prompt: "Default channel"
     password: false

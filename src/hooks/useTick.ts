@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 
-/** Поточний час, що оновлюється раз на ms: для «через 5 хв», «вчора о 10:00». */
+/** The current time, updated once per ms: for "in 5 min", "yesterday at 10:00". */
 export function useTick(ms = 30_000) {
   const [now, setNow] = useState(Date.now())
   useEffect(() => {

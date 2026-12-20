@@ -45,7 +45,7 @@ type Props = {
   onNewInList: (listId: string) => void
   onClose: () => void
   onSettings: () => void
-  /** Немає — базу знань не налаштовано, пункту в меню немає. */
+  /** None — the knowledge base is not configured, no menu item. */
   onKb?: () => void
   kbActive: boolean
   onPlugins: () => void
@@ -57,14 +57,14 @@ function groupOf(ts: number): string {
   const today = new Date()
   today.setHours(0, 0, 0, 0)
   const day = 86400_000
-  if (d >= today) return 'Сьогодні'
-  if (d.getTime() >= today.getTime() - day) return 'Вчора'
-  if (d.getTime() >= today.getTime() - 7 * day) return 'Попередні 7 днів'
-  if (d.getTime() >= today.getTime() - 30 * day) return 'Попередні 30 днів'
+  if (d >= today) return 'Today'
+  if (d.getTime() >= today.getTime() - day) return 'Yesterday'
+  if (d.getTime() >= today.getTime() - 7 * day) return 'Previous 7 days'
+  if (d.getTime() >= today.getTime() - 30 * day) return 'Previous 30 days'
   return dateTimeFmt({ month: 'long', year: 'numeric' }).format(d)
 }
 
-// ---------- Меню: на телефоні нижня шторка, на комп'ютері випадне ----------
+// ---------- Menu: a bottom sheet on the phone, a dropdown on the computer ----------
 
 type Action = { label: string; icon: ReactNode; danger?: boolean; checked?: boolean; run: () => void }
 
@@ -106,14 +106,14 @@ function ActionMenu({ narrow, title, note, actions, onClose }: {
   )
 }
 
-/** Довге натискання (телефон) або правий клік відкривають меню. */
+/** A long press (phone) or right click opens the menu. */
 function usePress(open: () => void) {
   const press = useRef<{ timer: ReturnType<typeof setTimeout> | null; fired: boolean }>({ timer: null, fired: false })
   const stop = () => {
     if (press.current.timer) clearTimeout(press.current.timer)
     press.current.timer = null
   }
-  // Рядок зник (чат видалено) посеред довгого натискання: таймер не має відкрити меню неіснуючого чату.
+  // The row disappeared (chat deleted) in the middle of a long press: the timer must not open the menu of a nonexistent chat.
   useEffect(() => stop, [])
   return {
     fired: () => {
@@ -141,7 +141,7 @@ function usePress(open: () => void) {
 }
 
 function useOutside(active: boolean, box: RefObject<HTMLElement | null>, close: () => void) {
-  // Остання версія close без перепідписки на кожен рендер.
+  // The latest version of close without re-subscribing on every render.
   const fn = useRef(close)
   fn.current = close
   useEffect(() => {
@@ -154,7 +154,7 @@ function useOutside(active: boolean, box: RefObject<HTMLElement | null>, close: 
   }, [active, box])
 }
 
-// ---------- Чат ----------
+// ---------- Chat ----------
 
 type ChatItemProps = {
   chat: Chat
@@ -196,7 +196,7 @@ function ChatItem({ chat, active, narrow, lists, indent, onSelect, onRename, onP
   }
 
   const inList = lists.find((l) => l.id === chat.listId)
-  // Відкритий чат людина й так бачить: позначка там лише блимала б.
+  // The person sees the open chat anyway: a badge there would only blink.
   const unread = active ? 0 : chat.unread
   const run = (fn: () => void) => () => {
     close()
@@ -205,8 +205,8 @@ function ChatItem({ chat, active, narrow, lists, indent, onSelect, onRename, onP
   let actions: Action[]
   if (menu === 'confirm') {
     actions = [
-      { label: t('Так, видалити'), icon: <Trash2 size={sz} />, danger: true, run: run(onDelete) },
-      { label: t('Скасувати'), icon: <X size={sz} />, run: () => setMenu('main') },
+      { label: t('Yes, delete'), icon: <Trash2 size={sz} />, danger: true, run: run(onDelete) },
+      { label: t('Cancel'), icon: <X size={sz} />, run: () => setMenu('main') },
     ]
   } else if (menu === 'lists') {
     actions = lists.map((l) => ({
@@ -215,22 +215,22 @@ function ChatItem({ chat, active, narrow, lists, indent, onSelect, onRename, onP
       checked: chat.listId === l.id,
       run: run(() => onMove(l.id)),
     }))
-    if (chat.listId) actions.push({ label: t('Прибрати зі списку'), icon: <FolderMinus size={sz} />, run: run(() => onMove(null)) })
+    if (chat.listId) actions.push({ label: t('Remove from list'), icon: <FolderMinus size={sz} />, run: run(() => onMove(null)) })
   } else {
     actions = [
-      ...(unread ? [{ label: t('Позначити прочитаним'), icon: <CheckCheck size={sz} />, run: run(onRead) }] : []),
+      ...(unread ? [{ label: t('Mark as read'), icon: <CheckCheck size={sz} />, run: run(onRead) }] : []),
       {
-        label: t('Перейменувати'),
+        label: t('Rename'),
         icon: <Pencil size={sz} />,
         run: run(() => {
           setTitle(chat.title)
           setEditing(true)
         }),
       },
-      { label: chat.pinned ? t('Відкріпити') : t('Закріпити'), icon: chat.pinned ? <PinOff size={sz} /> : <Pin size={sz} />, run: run(onPin) },
+      { label: chat.pinned ? t('Unpin') : t('Pin'), icon: chat.pinned ? <PinOff size={sz} /> : <Pin size={sz} />, run: run(onPin) },
     ]
-    if (lists.length) actions.push({ label: inList ? t('У списку «{name}»', { name: inList.name }) : t('Додати до списку'), icon: <FolderPlus size={sz} />, run: () => setMenu('lists') })
-    actions.push({ label: t('Видалити'), icon: <Trash2 size={sz} />, danger: true, run: () => setMenu('confirm') })
+    if (lists.length) actions.push({ label: inList ? t('In the "{name}" list', { name: inList.name }) : t('Add to list'), icon: <FolderPlus size={sz} />, run: () => setMenu('lists') })
+    actions.push({ label: t('Delete'), icon: <Trash2 size={sz} />, danger: true, run: () => setMenu('confirm') })
   }
 
   return (
@@ -247,11 +247,11 @@ function ChatItem({ chat, active, narrow, lists, indent, onSelect, onRename, onP
         }}
         {...press.handlers}
       >
-        {chat.running && <span className="running-dot" aria-label={t('Працює')} />}
-        <span className="chat-title">{chat.title || t('Новий чат')}</span>
+        {chat.running && <span className="running-dot" aria-label={t('Working')} />}
+        <span className="chat-title">{chat.title || t('New chat')}</span>
         {chat.jobs?.length ? (
           chat.jobs.every((j) => !j.enabled) ? (
-            <span className="chat-job-state" title={t('Задачі на паузі')}>
+            <span className="chat-job-state" title={t('Jobs paused')}>
               <Pause size={12} />
             </span>
           ) : (
@@ -261,21 +261,21 @@ function ChatItem({ chat, active, narrow, lists, indent, onSelect, onRename, onP
           )
         ) : null}
         {unread > 0 && (
-          <span className={`chat-unread ${chat.muted ? 'is-muted' : ''}`} title={chat.muted ? t('Непрочитане (сповіщення вимкнені)') : t('Непрочитане')}>
+          <span className={`chat-unread ${chat.muted ? 'is-muted' : ''}`} title={chat.muted ? t('Unread (notifications off)') : t('Unread')}>
             {unread > 99 ? '99+' : unread}
           </span>
         )}
       </button>
       {!narrow && (
-        <button type="button" className="chat-more" aria-label={t('Дії')} onClick={() => setMenu((m) => (m ? null : 'main'))}>
+        <button type="button" className="chat-more" aria-label={t('Actions')} onClick={() => setMenu((m) => (m ? null : 'main'))}>
           <MoreHorizontal size={16} />
         </button>
       )}
       {menu && (
         <ActionMenu
           narrow={narrow}
-          title={chat.title || t('Новий чат')}
-          note={menu === 'confirm' ? t('Видалити чат і його сесію в Hermes?') : menu === 'lists' ? t('Перемістити до списку') : undefined}
+          title={chat.title || t('New chat')}
+          note={menu === 'confirm' ? t('Delete the chat and its Hermes session?') : menu === 'lists' ? t('Move to a list') : undefined}
           actions={actions}
           onClose={close}
         />
@@ -284,10 +284,10 @@ function ChatItem({ chat, active, narrow, lists, indent, onSelect, onRename, onP
   )
 }
 
-// ---------- Список ----------
+// ---------- List ----------
 
 const CLOSED_KEY = 'chat-lists-closed'
-/** Група «Задачі» згортається так само, як списки, і її стан лежить поруч. */
+/** The "Jobs" group collapses just like lists, and its state lives next to them. */
 const TASKS_GROUP = 'tasks'
 function readClosed(): Set<string> {
   try {
@@ -350,10 +350,10 @@ function ListBlock({ list, chats, p, closed, toggle, item }: {
         )}
         {!p.narrow && !editing && (
           <>
-            <button type="button" className="chat-more" title={t('Новий чат у списку')} aria-label={t('Новий чат у списку')} onClick={() => p.onNewInList(list.id)}>
+            <button type="button" className="chat-more" title={t('New chat in list')} aria-label={t('New chat in list')} onClick={() => p.onNewInList(list.id)}>
               <Plus size={16} />
             </button>
-            <button type="button" className="chat-more" aria-label={t('Дії зі списком')} onClick={() => setMenu((m) => (m ? null : 'main'))}>
+            <button type="button" className="chat-more" aria-label={t('List actions')} onClick={() => setMenu((m) => (m ? null : 'main'))}>
               <MoreHorizontal size={16} />
             </button>
           </>
@@ -362,24 +362,24 @@ function ListBlock({ list, chats, p, closed, toggle, item }: {
           <ActionMenu
             narrow={p.narrow}
             title={list.name}
-            note={menu === 'confirm' ? t('Видалити список? Чати з нього лишаться в «Нещодавніх».') : undefined}
+            note={menu === 'confirm' ? t('Delete the list? Its chats will stay in "Recent".') : undefined}
             actions={
               menu === 'confirm'
                 ? [
-                    { label: t('Так, видалити список'), icon: <Trash2 size={sz} />, danger: true, run: run(() => p.onDeleteList(list.id)) },
-                    { label: t('Скасувати'), icon: <X size={sz} />, run: () => setMenu('main') },
+                    { label: t('Yes, delete list'), icon: <Trash2 size={sz} />, danger: true, run: run(() => p.onDeleteList(list.id)) },
+                    { label: t('Cancel'), icon: <X size={sz} />, run: () => setMenu('main') },
                   ]
                 : [
-                    { label: t('Новий чат у списку'), icon: <SquarePen size={sz} />, run: run(() => p.onNewInList(list.id)) },
+                    { label: t('New chat in list'), icon: <SquarePen size={sz} />, run: run(() => p.onNewInList(list.id)) },
                     {
-                      label: t('Перейменувати'),
+                      label: t('Rename'),
                       icon: <Pencil size={sz} />,
                       run: run(() => {
                         setName(list.name)
                         setEditing(true)
                       }),
                     },
-                    { label: t('Видалити список'), icon: <Trash2 size={sz} />, danger: true, run: () => setMenu('confirm') },
+                    { label: t('Delete list'), icon: <Trash2 size={sz} />, danger: true, run: () => setMenu('confirm') },
                   ]
             }
             onClose={close}
@@ -387,7 +387,7 @@ function ListBlock({ list, chats, p, closed, toggle, item }: {
         )}
       </div>
       {!closed && chats.map((c) => item(c, true))}
-      {!closed && chats.length === 0 && <div className="list-empty">{t('Порожньо. Додай чат через його меню.')}</div>}
+      {!closed && chats.length === 0 && <div className="list-empty">{t('Empty. Add a chat from its menu.')}</div>}
     </div>
   )
 }
@@ -407,15 +407,15 @@ export function Sidebar(p: Props) {
       try {
         localStorage.setItem(CLOSED_KEY, JSON.stringify([...next]))
       } catch {
-        /* приватний режим */
+        /* private mode */
       }
       return next
     })
 
   const q = query.trim().toLowerCase()
 
-  // «Нові»: чати, куди Hermes написав, а людина ще не дивилась, — нагорі, хоч би де вони лежали (крім чатів без сповіщень).
-  // Відкритий звідти чат лишається в групі, поки людина в ньому: інакше рядок стрибнув би з-під курсора.
+  // "New": chats Hermes wrote to that the person hasn't looked at yet — on top, wherever they are (except muted chats).
+  // A chat opened from there stays in the group while the person is in it: otherwise the row would jump from under the cursor.
   const [held, setHeld] = useState<{ id: string | null; keep: boolean }>({ id: null, keep: false })
   if (held.id !== p.currentId) {
     const c = p.chats.find((x) => x.id === p.currentId)
@@ -434,11 +434,11 @@ export function Sidebar(p: Props) {
     const out: [string, Chat[]][] = []
     for (const c of list) {
       if (lifted(c)) continue
-      // Без пошуку чати зі списків показуємо лише у своєму списку; закріплені — у «Закріплено»;
-      // чати з задачами за розкладом — у групі «Задачі».
+      // Without a search, chats from lists are shown only in their own list; pinned ones — in "Pinned";
+      // chats with scheduled jobs — in the "Jobs" group.
       if (!q && !c.pinned && c.jobs?.length) continue
       if (!q && !c.pinned && c.listId && listIds.has(c.listId)) continue
-      const g = c.pinned ? 'Закріплено' : p.narrow || q ? 'Нещодавні' : groupOf(c.updatedAt)
+      const g = c.pinned ? 'Pinned' : p.narrow || q ? 'Recent' : groupOf(c.updatedAt)
       const last = out[out.length - 1]
       if (last && last[0] === g) last[1].push(c)
       else out.push([g, [c]])
@@ -468,31 +468,31 @@ export function Sidebar(p: Props) {
     />
   )
 
-  // Динамічна група: чати, куди доставляють результати задачі за розкладом (сервер стежить за Hermes).
+  // Dynamic group: chats that receive results of a scheduled job (the server watches Hermes).
   const taskChats = p.chats.filter((c) => !c.pinned && c.jobs?.length && !lifted(c))
-  const pinned = groups.find(([g]) => g === 'Закріплено')
-  const rest = groups.filter(([g]) => g !== 'Закріплено')
+  const pinned = groups.find(([g]) => g === 'Pinned')
+  const rest = groups.filter(([g]) => g !== 'Pinned')
 
   return (
     <nav className="sidebar">
       {p.narrow ? (
         <div className="m-head">
           <span className="m-title">Hermes</span>
-          <button type="button" className="m-round" aria-label={t('Пошук чатів')} onClick={toggleSearch}>
+          <button type="button" className="m-round" aria-label={t('Search chats')} onClick={toggleSearch}>
             {searching ? <X size={22} /> : <Search size={22} />}
           </button>
         </div>
       ) : (
         <>
           <div className="sidebar-top">
-            <button type="button" className="icon-btn" title={t('Сховати панель')} aria-label={t('Сховати панель')} onClick={p.onClose}>
+            <button type="button" className="icon-btn" title={t('Hide sidebar')} aria-label={t('Hide sidebar')} onClick={p.onClose}>
               <PanelLeftClose size={20} />
             </button>
             <div className="sidebar-top-right">
-              <button type="button" className="icon-btn" title={t('Пошук чатів')} aria-label={t('Пошук чатів')} onClick={toggleSearch}>
+              <button type="button" className="icon-btn" title={t('Search chats')} aria-label={t('Search chats')} onClick={toggleSearch}>
                 <Search size={19} />
               </button>
-              <button type="button" className="icon-btn" title={t('Новий чат')} aria-label={t('Новий чат')} onClick={p.onNew}>
+              <button type="button" className="icon-btn" title={t('New chat')} aria-label={t('New chat')} onClick={p.onNew}>
                 <SquarePen size={19} />
               </button>
             </div>
@@ -506,7 +506,7 @@ export function Sidebar(p: Props) {
       {searching && (
         <div className="sidebar-search">
           <Search size={p.narrow ? 18 : 15} />
-          <input autoFocus placeholder={t('Пошук чатів')} value={query} onChange={(e) => setQuery(e.target.value)} />
+          <input autoFocus placeholder={t('Search chats')} value={query} onChange={(e) => setQuery(e.target.value)} />
         </div>
       )}
       <div className="chat-list">
@@ -517,28 +517,28 @@ export function Sidebar(p: Props) {
                 <span className="nav-icon">
                   <BookOpen size={p.narrow ? 24 : 18} />
                 </span>
-                <span>{t('База знань')}</span>
+                <span>{t('Knowledge base')}</span>
               </button>
             )}
             <button type="button" className={`nav-row ${p.pluginsActive ? 'is-active' : ''}`} onClick={p.onPlugins}>
               <span className="nav-icon">
                 <Blocks size={p.narrow ? 24 : 18} />
               </span>
-              <span>{t('Плагіни')}</span>
+              <span>{t('Plugins')}</span>
             </button>
           </div>
         )}
 
         {fresh.length > 0 && (
           <div className="chat-group">
-            <div className="chat-group-title">{t('Нові')}</div>
+            <div className="chat-group-title">{t('New')}</div>
             {fresh.map((c) => item(c))}
           </div>
         )}
 
         {pinned && (
           <div className="chat-group">
-            <div className="chat-group-title">{t('Закріплено')}</div>
+            <div className="chat-group-title">{t('Pinned')}</div>
             {pinned[1].map((c) => item(c))}
           </div>
         )}
@@ -552,11 +552,11 @@ export function Sidebar(p: Props) {
               onClick={() => toggleList(TASKS_GROUP)}
             >
               <AlarmClock size={p.narrow ? 16 : 13} />
-              <span>{t('Задачі')}</span>
+              <span>{t('Jobs')}</span>
               {tasksClosed && <span className="group-count">{taskChats.length}</span>}
               <ChevronRight size={p.narrow ? 16 : 13} className={`list-chevron ${tasksClosed ? '' : 'is-open'}`} />
             </button>
-            {/* Згорнута група лишає видимим відкритий зараз чат задачі. */}
+            {/* A collapsed group keeps the currently open job chat visible. */}
             {(tasksClosed ? taskChats.filter((c) => c.id === p.currentId) : taskChats).map((c) => item(c))}
           </div>
         )}
@@ -564,8 +564,8 @@ export function Sidebar(p: Props) {
         {!q && (
           <div className="chat-group">
             <div className="chat-group-title group-with-action">
-              <span>{t('Списки')}</span>
-              <button type="button" className="group-action" aria-label={t('Новий список')} title={t('Новий список')} onClick={() => setNewList('')}>
+              <span>{t('Lists')}</span>
+              <button type="button" className="group-action" aria-label={t('New list')} title={t('New list')} onClick={() => setNewList('')}>
                 <Plus size={p.narrow ? 20 : 15} />
               </button>
             </div>
@@ -582,7 +582,7 @@ export function Sidebar(p: Props) {
                 <Folder size={p.narrow ? 20 : 16} />
                 <input
                   autoFocus
-                  placeholder={t('Назва списку')}
+                  placeholder={t('List name')}
                   value={newList}
                   onChange={(e) => setNewList(e.target.value)}
                   onBlur={() => {
@@ -605,7 +605,7 @@ export function Sidebar(p: Props) {
             ))}
             {p.lists.length === 0 && newList === null && (
               <button type="button" className="list-hint" onClick={() => setNewList('')}>
-                {t('Створи список, щоб групувати чати')}
+                {t('Create a list to group chats')}
               </button>
             )}
           </div>
@@ -617,22 +617,22 @@ export function Sidebar(p: Props) {
             {list.map((c) => item(c))}
           </div>
         ))}
-        {!groups.length && q && <div className="chat-empty">{t('Нічого не знайдено')}</div>}
-        {!p.chats.length && !q && <div className="chat-empty">{t('Тут з’являться твої чати')}</div>}
+        {!groups.length && q && <div className="chat-empty">{t('Nothing found')}</div>}
+        {!p.chats.length && !q && <div className="chat-empty">{t('Your chats will appear here')}</div>}
       </div>
       {p.narrow ? (
         <div className="m-foot">
           <button type="button" className="m-new" onClick={p.onNew}>
             <SquarePen size={22} />
-            <span>{t('Чат')}</span>
+            <span>{t('Chat')}</span>
           </button>
-          <button type="button" className="m-round" aria-label={t('Налаштування')} onClick={p.onSettings}>
+          <button type="button" className="m-round" aria-label={t('Settings')} onClick={p.onSettings}>
             <Settings size={22} />
           </button>
         </div>
       ) : (
         <div className="sidebar-foot">
-          <button type="button" className="user-row is-button" onClick={p.onSettings} title={t('Налаштування')}>
+          <button type="button" className="user-row is-button" onClick={p.onSettings} title={t('Settings')}>
             <span className="avatar">{p.username.slice(0, 1).toUpperCase()}</span>
             <span className="user-name">{p.username}</span>
             <Settings size={18} className="user-row-gear" />

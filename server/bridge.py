@@ -1,25 +1,25 @@
-"""Міст між сервером чату (Node) і рідним протоколом Hermes gateway.
+"""Bridge between the chat server (Node) and the native Hermes gateway protocol.
 
-Підключається офіційним клієнтом Hermes (hermes_cli.gateway_client: пошук gateway, квиток через
-owner-only сокет, WebSocket /api/ws) і перекладає JSON-RPC у рядки JSON на stdin/stdout:
+Connects via the official Hermes client (hermes_cli.gateway_client: gateway discovery, ticket via
+an owner-only socket, WebSocket /api/ws) and translates JSON-RPC into JSON lines on stdin/stdout:
 
-  Node → міст:  {"id": 1, "method": "prompt.submit", "params": {...}, "timeout": 30}
+  Node → bridge:  {"id": 1, "method": "prompt.submit", "params": {...}, "timeout": 30}
                 {"id": 2, "http": {"method": "GET", "path": "/api/mcp/catalog", "body": null}, "timeout": 30}
-                {"id": 3, "catalog": "notion"}   — блок mcp_servers.<name>, який Hermes записав би для запису каталогу
+                {"id": 3, "catalog": "notion"}   — the mcp_servers.<name> block Hermes would write for a catalog entry
                 {"id": 4, "transcript": {"session_id": "…", "limit": 500, "offset": 0, "latest": false}}
-                                                  — повний транскрипт сесії (DISPLAY + ланцюжок до компакції)
-                {"respond": "<id запиту gateway>", "result": {...}}   — відповідь на server→client запит
-  міст → Node:  {"ready": true}
-                {"id": 1, "result": {...}}  або  {"id": 1, "error": {"reason": "...", "code": .., "data": {..}}}
-                {"id": 2, "result": {"status": 200, "body": <JSON або текст>}}
-                {"event": {...params події...}}
+                                                  — full session transcript (DISPLAY + lineage down to compaction)
+                {"respond": "<gateway request id>", "result": {...}}   — response to a server→client request
+  bridge → Node:  {"ready": true}
+                {"id": 1, "result": {...}}  or  {"id": 1, "error": {"reason": "...", "code": .., "data": {..}}}
+                {"id": 2, "result": {"status": 200, "body": <JSON or text>}}
+                {"event": {...event params...}}
                 {"request": {"id": "...", "method": "approval", "params": {...}}}
-                {"closed": "причина"}  — і процес завершується; Node перезапустить міст.
+                {"closed": "reason"}  — and the process exits; Node restarts the bridge.
 
-HTTP-маршрути gateway (/api/mcp/… тощо) викликаються з одноразовим квитком native-http через той самий
-owner-only сокет: без Origin, лише з loopback.
+Gateway HTTP routes (/api/mcp/… etc.) are called with a one-time native-http ticket over the same
+owner-only socket: no Origin, loopback only.
 
-Запускається Python-ом із venv Hermes з PYTHONPATH=~/.hermes/hermes-agent.
+Started with Hermes' venv Python and PYTHONPATH=~/.hermes/hermes-agent.
 """
 import asyncio
 import json
@@ -52,11 +52,11 @@ async def handle(client, msg):
         await out({"id": rid, "result": result})
     except GatewayRPCError as exc:
         await out({"id": rid, "error": {"reason": str(exc), "code": exc.code, "data": exc.data}})
-    except Exception as exc:  # транспорт, таймаут
+    except Exception as exc:  # transport, timeout
         await out({"id": rid, "error": {"reason": type(exc).__name__, "message": str(exc)[:300]}})
 
 
-# Gateway на loopback: системний HTTP(S)-проксі тут лише заважає.
+# Gateway is on loopback: a system HTTP(S) proxy only gets in the way here.
 _opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
 _endpoint = None
 
@@ -73,7 +73,7 @@ def _owner(refresh):
 
 
 def _http(method, path, body, timeout):
-    # Адреса слухача gateway змінюється після його перезапуску: тоді один раз шукаємо наново.
+    # The gateway listener address changes when the gateway restarts: in that case we look it up again once.
     for attempt in (0, 1):
         home, endpoint = _owner(refresh=attempt == 1)
         headers = {"x-hermes-gateway-ticket": _session_ticket(home, endpoint, purpose="native-http")}
@@ -99,14 +99,14 @@ def _http(method, path, body, timeout):
 
 
 def _catalog_config(name):
-    # Той самий блок, що й у картки підключення Hermes: з добраним фільтром інструментів, без запису.
+    # The same block as in Hermes' connection cards: with the tool filter applied, without writing anything.
     from hermes_cli import mcp_catalog
 
     entry = mcp_catalog.get_entry(name)
     if entry is None:
-        raise LookupError(f"немає в каталозі: {name}")
+        raise LookupError(f"not in the catalog: {name}")
     if entry.install is not None:
-        raise ValueError("цей запис треба встановлювати через Hermes")
+        raise ValueError("this entry must be installed through Hermes")
     return mcp_catalog.card_install_config(entry)
 
 
@@ -117,11 +117,11 @@ async def handle_catalog(msg):
         await out({"id": msg.get("id"), "error": {"reason": type(exc).__name__, "message": str(exc)[:300]}})
 
 
-# ------------------------------------------------------------------ повний транскрипт сесії
-# session.history повертає лише актуальне вікно (після компакції — один поточний хід).
-# Десктопний клієнт історію читає з репозиторію Hermes із view=DISPLAY + include_lineage —
-# той самий набір рядків дає повний ланцюжок аж до компакції. Відкриття ТІЛЬКИ для читання:
-# reader ніколи не створює, не мігрує й не редагує базу.
+# ------------------------------------------------------------------ full session transcript
+# session.history returns only the current window (after compaction — a single current turn).
+# The desktop client reads history from the Hermes repository with view=DISPLAY + include_lineage —
+# the same set of rows yields the full lineage all the way to compaction. Opened READ-ONLY:
+# the reader never creates, migrates or modifies the database.
 def _transcript_page(session_id, limit, offset, latest):
     from persistence_assembly import open_persistence_reader
     from persistence.conversation.messages import TranscriptRead, TranscriptView
@@ -201,7 +201,7 @@ async def pump_stdin(client):
     while True:
         item = await q.get()
         if item is None:
-            return  # Node закрив stdin — виходимо
+            return  # Node closed stdin — we exit
         if isinstance(item, BaseException):
             raise item
         line = item

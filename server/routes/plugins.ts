@@ -1,4 +1,4 @@
-// Плагіни: MCP-сервери (plugins.ts), розширення (extensions.ts) і навички (skills.ts) Hermes.
+// Plugins: Hermes MCP servers (plugins.ts), extensions (extensions.ts) and skills (skills.ts).
 import {
   configureExtension,
   getExtension,
@@ -23,7 +23,7 @@ import {
 } from '../plugins.ts'
 import { installSkill, listSkills, searchSkills, skillText, toggleSkill, uninstallSkill } from '../skills.ts'
 
-/** Публічна сторінка, куди сервіс повертає браузер після входу (див. oauthReturn). */
+/** Public page the service sends the browser back to after sign-in (see oauthReturn). */
 export async function pluginReturnRoute({ res, url, path, method }: Ctx): Promise<boolean> {
   const m = path.match(/^\/api\/plugins\/oauth\/([\w.-]+)$/)
   if (!m || method !== 'GET') return false
@@ -31,7 +31,7 @@ export async function pluginReturnRoute({ res, url, path, method }: Ctx): Promis
   const html = `<!doctype html><html lang="uk"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Hermes</title><style>body{font:17px/1.5 system-ui,sans-serif;display:grid;place-items:center;min-height:90vh;margin:0 16px;background:#fff;color:#0d0d0d}
 @media (prefers-color-scheme:dark){body{background:#212121;color:#ececec}}main{max-width:420px;text-align:center}a{color:inherit}</style></head>
-<body><main><h1>${r.ok ? 'Вхід отримано' : 'Не вдалося'}</h1><p>${escHtml(r.text)}</p><p><a href="/plugins">До плагінів</a></p></main></body></html>`
+<body><main><h1>${r.ok ? 'Sign-in received' : 'Failed'}</h1><p>${escHtml(r.text)}</p><p><a href="/plugins">Back to plugins</a></p></main></body></html>`
   res.writeHead(r.ok ? 200 : 400, { ...PAGE_HEADERS, 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer' })
   res.end(html)
   return true
@@ -46,7 +46,7 @@ export async function pluginRoutes({ req, res, path, method }: Ctx): Promise<boo
     const id = f[1]!
     if (f[2] && method === 'POST') {
       const { url } = await readJson<{ url?: unknown }>(req)
-      if (typeof url !== 'string') throw new HttpError(400, 'Потрібна адреса')
+      if (typeof url !== 'string') throw new HttpError(400, 'A URL is required')
       return send(res, 200, await finishPluginFlow(id, url))
     }
     if (!f[2] && method === 'GET') return send(res, 200, await pluginFlow(id))
@@ -69,7 +69,7 @@ export async function pluginRoutes({ req, res, path, method }: Ctx): Promise<boo
     }
     case 'PUT enabled': {
       const { enabled } = await readJson<{ enabled?: unknown }>(req)
-      if (typeof enabled !== 'boolean') throw new HttpError(400, 'Потрібно enabled: true чи false')
+      if (typeof enabled !== 'boolean') throw new HttpError(400, 'enabled: true or false is required')
       return send(res, 200, await setPluginEnabled(name, enabled))
     }
     case 'POST test':
@@ -83,7 +83,7 @@ export async function pluginRoutes({ req, res, path, method }: Ctx): Promise<boo
 }
 
 const text = (v: unknown, what: string) => {
-  if (typeof v !== 'string' || !v.trim()) throw new HttpError(400, `Потрібно ${what}`)
+  if (typeof v !== 'string' || !v.trim()) throw new HttpError(400, `${what} is required`)
   return v.trim()
 }
 
@@ -100,7 +100,7 @@ export async function extensionRoutes({ req, res, path, method }: Ctx): Promise<
       return send(res, 200, await installExtension(name))
     case 'PUT enabled': {
       const { enabled } = await readJson<{ enabled?: unknown }>(req)
-      if (typeof enabled !== 'boolean') throw new HttpError(400, 'Потрібно enabled: true чи false')
+      if (typeof enabled !== 'boolean') throw new HttpError(400, 'enabled: true or false is required')
       return send(res, 200, await toggleExtension(name, enabled))
     }
     case 'POST update': {
@@ -109,7 +109,7 @@ export async function extensionRoutes({ req, res, path, method }: Ctx): Promise<
     }
     case 'PUT settings': {
       const { values } = await readJson<{ values?: unknown }>(req)
-      if (!values || typeof values !== 'object') throw new HttpError(400, 'Потрібно values')
+      if (!values || typeof values !== 'object') throw new HttpError(400, 'values is required')
       return send(res, 200, await configureExtension(name, values as Record<string, unknown>))
     }
     case 'DELETE ':
@@ -122,7 +122,7 @@ export async function extensionRoutes({ req, res, path, method }: Ctx): Promise<
 export async function skillRoutes({ req, res, url, path, method }: Ctx): Promise<boolean> {
   if (path !== '/api/skills' && !path.startsWith('/api/skills/')) return false
   if (path === '/api/skills' && method === 'GET') return send(res, 200, await listSkills())
-  if (path === '/api/skills/search' && method === 'GET') return send(res, 200, await searchSkills(text(url.searchParams.get('q'), 'запит')))
+  if (path === '/api/skills/search' && method === 'GET') return send(res, 200, await searchSkills(text(url.searchParams.get('q'), 'query')))
   if (path === '/api/skills/text' && method === 'GET')
     return send(res, 200, { text: await skillText(text(url.searchParams.get('id'), 'id'), url.searchParams.get('installed') === '1') })
   if (path === '/api/skills/install' && method === 'POST') {
@@ -131,12 +131,12 @@ export async function skillRoutes({ req, res, url, path, method }: Ctx): Promise
   }
   if (path === '/api/skills/enabled' && method === 'PUT') {
     const { name, enabled } = await readJson<{ name?: unknown; enabled?: unknown }>(req)
-    if (typeof enabled !== 'boolean') throw new HttpError(400, 'Потрібно enabled: true чи false')
-    await toggleSkill(text(name, 'назва'), enabled)
+    if (typeof enabled !== 'boolean') throw new HttpError(400, 'enabled: true or false is required')
+    await toggleSkill(text(name, 'name'), enabled)
     return send(res, 200, { ok: true })
   }
   if (path === '/api/skills/uninstall' && method === 'POST') {
-    await uninstallSkill(text((await readJson<{ name?: unknown }>(req)).name, 'назва'))
+    await uninstallSkill(text((await readJson<{ name?: unknown }>(req)).name, 'name'))
     return send(res, 200, { ok: true })
   }
   return false

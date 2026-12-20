@@ -1,5 +1,5 @@
-// Ресурси чату, як «Медіа й файли» в месенджерах: картинки й відео, файли та посилання з усієї розмови.
-// Тап по пункту закриває шторку й прокручує розмову до повідомлення; кнопка праворуч відкриває сам ресурс.
+// Chat resources, like "Media and files" in messengers: images and videos, files and links from the whole conversation.
+// Tapping an item closes the sheet and scrolls the conversation to the message; the button on the right opens the resource itself.
 import { ArrowUpRight, Eye, Globe, Play } from 'lucide-react'
 import { useContext, useEffect, useMemo, useState } from 'react'
 import { uploadUrl } from '../api.ts'
@@ -17,7 +17,7 @@ type Item = { m: Message; a: Attachment } | { m: Message; url: string }
 
 const isMedia = (a: Attachment) => Boolean(a.id) && /^(image|video)\//.test(a.mime)
 
-/** Ресурси розмови, найновіші зверху. */
+/** Conversation resources, newest on top. */
 export function chatResources(list: Message[]): Record<Tab, Item[]> {
   const out: Record<Tab, Item[]> = { media: [], files: [], links: [] }
   for (const m of [...list].reverse()) {
@@ -30,7 +30,7 @@ export function chatResources(list: Message[]): Record<Tab, Item[]> {
 }
 
 const when = (m: Message) => dateTimeFmt({ day: 'numeric', month: 'short' }).format(m.createdAt)
-const who = (m: Message) => (m.role === 'assistant' ? 'Hermes' : t('Ти'))
+const who = (m: Message) => (m.role === 'assistant' ? 'Hermes' : t('You'))
 
 const hostOf = (url: string) => {
   try {
@@ -73,7 +73,7 @@ function LinkRow({ m, url, onReveal }: { m: Message; url: string; onReveal: () =
           </span>
         </span>
       </button>
-      <a className="icon-btn" href={url} target="_blank" rel="noreferrer noopener" title={t('Відкрити посилання')} aria-label={t('Відкрити посилання')}>
+      <a className="icon-btn" href={url} target="_blank" rel="noreferrer noopener" title={t('Open link')} aria-label={t('Open link')}>
         <ArrowUpRight size={18} />
       </a>
     </li>
@@ -97,7 +97,7 @@ function FileRow({ m, a, onReveal }: { m: Message; a: Attachment; onReveal: () =
         </span>
       </button>
       {canView && (
-        <a className="icon-btn" href={uploadUrl(a.id)} target="_blank" rel="noreferrer" title={t('Переглянути')} aria-label={t('Переглянути')} onClick={(e) => openInViewer(e, { url: uploadUrl(a.id), ...a })}>
+        <a className="icon-btn" href={uploadUrl(a.id)} target="_blank" rel="noreferrer" title={t('View')} aria-label={t('View')} onClick={(e) => openInViewer(e, { url: uploadUrl(a.id), ...a })}>
           <Eye size={18} />
         </a>
       )}
@@ -105,11 +105,11 @@ function FileRow({ m, a, onReveal }: { m: Message; a: Attachment; onReveal: () =
   )
 }
 
-const LABELS: Record<Tab, string> = { media: 'Медіа', files: 'Файли', links: 'Посилання' }
+const LABELS: Record<Tab, string> = { media: 'Media', files: 'Files', links: 'Links' }
 const EMPTY: Record<Tab, string> = {
-  media: 'Картинок і відео в цьому чаті ще немає',
-  files: 'Файлів у цьому чаті ще немає',
-  links: 'Посилань у цьому чаті ще немає',
+  media: 'No images or videos in this chat yet',
+  files: 'No files in this chat yet',
+  links: 'No links in this chat yet',
 }
 
 export function ResourcesSheet({ list, onClose }: { list: Message[]; onClose: () => void }) {
@@ -117,12 +117,12 @@ export function ResourcesSheet({ list, onClose }: { list: Message[]; onClose: ()
   const [tab, setTab] = useState<Tab>(() => (['media', 'files', 'links'] as const).find((k) => res[k].length) ?? 'media')
   const reveal = (m: Message, att?: string) => {
     onClose()
-    // Після закриття шторки: інакше фокус, що повертається на кнопку, смикає прокрутку.
+    // After the sheet closes: otherwise focus returning to the button jerks the scroll.
     setTimeout(() => emit('reveal', { id: m.id, att }), 60)
   }
   const items = res[tab]
   return (
-    <Sheet title={t('Ресурси чату')} className="res-sheet" onClose={onClose}>
+    <Sheet title={t('Chat resources')} className="res-sheet" onClose={onClose}>
       <div className="seg seg-wide res-tabs" role="tablist">
         {(['media', 'files', 'links'] as const).map((k) => (
           <button key={k} type="button" role="tab" aria-selected={k === tab} className={k === tab ? 'is-on' : ''} onClick={() => setTab(k)}>

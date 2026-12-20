@@ -1,9 +1,9 @@
-// Вхідні від Hermes: повідомлення, які Hermes надсилає в чат сам, без запиту з чату.
-// Це результати задач за розкладом (deliver=webchat) і інструмент send_message. Приходять через плагін
-// ~/.hermes/plugins/webchat → POST /api/hooks/hermes з ключем із data/.hermes-hook-token.
+// Inbox from Hermes: messages Hermes sends into the chat on its own, without a request from the chat.
+// These are results of scheduled jobs (deliver=webchat) and the send_message tool. They arrive through the plugin
+// ~/.hermes/plugins/webchat → POST /api/hooks/hermes with the key from data/.hermes-hook-token.
 //
-// Канал — рядок від Hermes: «schedule» (за замовчуванням) стає чатом «Розклад», будь-яка інша назва —
-// окремим чатом з такою назвою; id наявного чату — сам цей чат.
+// The channel is a string from Hermes: "schedule" (the default) becomes the "Schedule" chat, any other name
+// becomes a separate chat with that name; an existing chat's id — that chat itself.
 import { randomBytes, timingSafeEqual } from 'node:crypto'
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -24,7 +24,7 @@ export function hookTokenOk(header: string | undefined): boolean {
 
 const HOME = 'schedule'
 
-/** Чат каналу, якщо він уже є (без створення): для прив'язки задач до чатів. */
+/** The channel's chat if it already exists (without creating it): for binding jobs to chats. */
 export function findChannelChat(channel: string): string | null {
   const key = channel.trim() || HOME
   if (getChat(key)) return key
@@ -32,7 +32,7 @@ export function findChannelChat(channel: string): string | null {
   return map[key] && getChat(map[key]) ? map[key]! : null
 }
 
-/** Чат для каналу: наявний id чату, збережена відповідність або новий чат із назвою каналу. */
+/** A chat for the channel: an existing chat id, a stored mapping, or a new chat named after the channel. */
 function channelChat(channel: string): string {
   const key = channel.trim() || HOME
   if (getChat(key)) return key
@@ -40,21 +40,21 @@ function channelChat(channel: string): string {
   if (map[key] && getChat(map[key])) return map[key]
   const id = newId()
   createChat(id, '', null, 'native')
-  updateChat(id, { title: key === HOME ? 'Розклад' : key.slice(0, 80), titleSource: 'user', mode: chatPrefs().defaultMode })
+  updateChat(id, { title: key === HOME ? 'Schedule' : key.slice(0, 80), titleSource: 'user', mode: chatPrefs().defaultMode })
   map[key] = id
   setSetting('hermes_channels', JSON.stringify(map))
   return id
 }
 
-/** Окремий чат для задачі за розкладом: задача пише в нього за id (deliver=webchat:<id>). */
+/** A separate chat for a scheduled job: the job writes into it by id (deliver=webchat:<id>). */
 export function newJobChat(title: string): string {
   const id = newId()
   createChat(id, '', null, 'native')
-  updateChat(id, { title: title.trim().slice(0, 80) || 'Задача', titleSource: 'user', mode: chatPrefs().defaultMode })
+  updateChat(id, { title: title.trim().slice(0, 80) || 'Job', titleSource: 'user', mode: chatPrefs().defaultMode })
   return id
 }
 
-/** Hermes обгортає результат задачі в заголовок і підпис для месенджерів; у чаті показуємо це плашкою. */
+/** Hermes wraps a job result in a heading and a signature for messengers; in the chat we show that as a banner. */
 function unwrapCron(text: string): { text: string; part: Extract<Part, { type: 'delivered' }> } {
   const m = /^Cronjob Response: (.+)\n\(job_id: ([^)]*)\)\n-+\n\n([\s\S]*?)(?:\n\nTo stop or manage this job, send me a new message[\s\S]*)?$/.exec(text)
   if (!m) return { text, part: { type: 'delivered', source: 'hermes' } }
@@ -63,7 +63,7 @@ function unwrapCron(text: string): { text: string; part: Extract<Part, { type: '
 
 function filesFrom(paths: unknown): Attachment[] {
   if (!Array.isArray(paths) || !paths.length) return []
-  // Та сама перевірка, що й для MEDIA: у відповідях: секрети не прикріпляться.
+  // The same check as for MEDIA: in replies: secrets will not get attached.
   return collectMedia(
     paths
       .filter((p): p is string => typeof p === 'string' && p.startsWith('/'))
@@ -75,8 +75,8 @@ function filesFrom(paths: unknown): Attachment[] {
 export type Delivered = { message: MessageRow; created: boolean }
 
 /**
- * Прийняти повідомлення від Hermes. Файли, що приходять окремими викликами одразу після тексту
- * (так Hermes шле вкладення в месенджери), чіпляються до того самого повідомлення.
+ * Accept a message from Hermes. Files that arrive as separate calls right after the text
+ * (that is how Hermes sends attachments to messengers) get attached to that same message.
  */
 export function receiveFromHermes(body: { channel?: unknown; text?: unknown; media?: unknown }): Delivered {
   const chatId = channelChat(typeof body.channel === 'string' ? body.channel : '')
@@ -84,14 +84,14 @@ export function receiveFromHermes(body: { channel?: unknown; text?: unknown; med
   const fromText = collectMedia(raw)
   const attachments = [...fromText.attachments, ...filesFrom(body.media)]
   const { text, part } = unwrapCron(fromText.text.trim())
-  if (!text && !attachments.length) throw new Error('Порожнє повідомлення')
+  if (!text && !attachments.length) throw new Error('Empty message')
 
   const now = Date.now()
   if (!text) {
     const last = listMessages(chatId).at(-1)
     if (last && last.role === 'assistant' && last.parts.some((p) => p.type === 'delivered') && now - last.createdAt < 10 * 60_000) {
       last.attachments = [...last.attachments, ...attachments]
-      // Нові файли — знову непрочитане.
+      // New files — unread again.
       last.finishedAt = now
       saveMessage(last)
       updateChat(chatId, { touch: true })
@@ -120,8 +120,8 @@ export function receiveFromHermes(body: { channel?: unknown; text?: unknown; med
 }
 
 /**
- * Hermes не бачить у своїй сесії того, що сам надіслав у чат ззовні (розклад, send_message).
- * Коли користувач відповідає, додаємо ці повідомлення до запиту, щоб Hermes розумів, про що мова.
+ * Hermes does not see in its session what it sent to the chat from the outside itself (schedule, send_message).
+ * When the user replies, we add those messages to the request so Hermes knows what is being talked about.
  */
 export function deliveredContext(chatId: string, before: number): string {
   const all = listMessages(chatId)
@@ -139,14 +139,14 @@ export function deliveredContext(chatId: string, before: number): string {
       .map((a) => getUpload(a.id))
       .filter((u) => u != null)
       .map((u) => `- ${u.path} (${u.name})`)
-    const head = `${p.source === 'cron' ? `Результат задачі «${p.job ?? ''}»` : 'Повідомлення'}, ${fmt.format(m.createdAt)}:`
+    const head = `${p.source === 'cron' ? `Result of job "${p.job ?? ''}"` : 'Message'}, ${fmt.format(m.createdAt)}:`
     const body = m.text.length > 4000 ? `${m.text.slice(0, 4000)}…` : m.text
-    const block = [head, body, ...(files.length ? ['Файли:', ...files] : [])].join('\n')
+    const block = [head, body, ...(files.length ? ['Files:', ...files] : [])].join('\n')
     if (block.length > budget) break
     budget -= block.length
     blocks.push(block)
   }
   return blocks.length
-    ? `[Раніше ти сам надіслав у цей чат (задача за розкладом чи send_message), у твоїй сесії цього немає. Користувач, імовірно, відповідає на це:]\n\n${blocks.join('\n\n---\n\n')}`
+    ? `[Earlier you yourself sent this into this chat (a scheduled job or send_message); your session does not have it. The user is probably replying to this:]\n\n${blocks.join('\n\n---\n\n')}`
     : ''
 }

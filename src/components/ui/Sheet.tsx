@@ -1,4 +1,4 @@
-// Шторка поверх сторінки: знизу на телефоні, по центру на широкому екрані.
+// A sheet over the page: from the bottom on the phone, centred on a wide screen.
 import { X } from 'lucide-react'
 import { useEffect, useRef, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
@@ -9,14 +9,14 @@ const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), texta
 
 type Props = {
   title: ReactNode
-  /** Назва для читачів екрана, якщо title — не простий текст. */
+  /** A name for screen readers when title is not plain text. */
   label?: string
   className?: string
   onClose: () => void
   children: ReactNode
 }
 
-/** Escape і тап поза шторкою закривають її; Tab не виходить за її межі; після закриття фокус повертається. */
+/** Escape and a tap outside the sheet close it; Tab does not leave its bounds; after closing, focus returns. */
 export function Sheet({ title, label, className = '', onClose, children }: Props) {
   const box = useRef<HTMLDivElement>(null)
   useEscapeLayer(onClose)
@@ -57,7 +57,7 @@ export function Sheet({ title, label, className = '', onClose, children }: Props
         <div className="sheet-grip" />
         <div className="sheet-head">
           <h2>{title}</h2>
-          <button type="button" className="icon-btn round" onClick={onClose} aria-label={t('Закрити')}>
+          <button type="button" className="icon-btn round" onClick={onClose} aria-label={t('Close')}>
             <X size={20} />
           </button>
         </div>

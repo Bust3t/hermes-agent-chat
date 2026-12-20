@@ -4,14 +4,14 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, test } from 'node:test'
 
-// db.ts відкриває базу в DATA_DIR під час імпорту: лише тимчасова тека, ніколи не справжні дані.
+// db.ts opens the database in DATA_DIR at import time: only a temp folder, never the real data.
 process.env.DATA_DIR = mkdtempSync(join(tmpdir(), 'chat-test-'))
 const media = await import('../server/media.ts')
 const { importFile } = media
 const { getUpload, UPLOAD_DIR } = await import('../server/db.ts')
 
-describe('файли від Hermes', () => {
-  test('копія в сховище йде у фоні, а доти файл віддається з оригіналу', async () => {
+describe('files from Hermes', () => {
+  test('the copy to the vault goes in the background; until then the file is served from the original', async () => {
     const src = join(mkdtempSync(join(tmpdir(), 'hermes-out-')), 'report.md')
     writeFileSync(src, '# Звіт\n')
     const a = importFile(src)
@@ -25,29 +25,29 @@ describe('файли від Hermes', () => {
   })
 })
 
-describe('шляхи у відповіді Hermes', () => {
+describe('paths in the Hermes reply', () => {
   const { extractMedia } = media
-  // Чат повертає справжній шлях (на macOS /var — посилання на /private/var).
+  // The chat returns the real path (on macOS /var — a link to /private/var).
   const dir = realpathSync(mkdtempSync(join(tmpdir(), 'hermes-files-')))
   const zip = join(dir, 'cards.zip')
   const note = join(dir, 'SKILL.md')
   writeFileSync(zip, 'PK')
   writeFileSync(note, '# skill')
 
-  test('шлях у кінці речення стає вкладенням', () => {
+  test('a path at the end of a sentence becomes an attachment', () => {
     const r = extractMedia(`Архів готовий: ${zip}`)
     assert.deepEqual(r.paths, [zip])
     assert.equal(r.text, 'Архів готовий:')
   })
-  test('у лапках коду й з крапкою наприкінці теж', () => {
+  test('in code quotes and with a trailing dot too', () => {
     assert.deepEqual(extractMedia(`Зберіг у \`${zip}\`.`).paths, [zip])
   })
-  test('текстовий файл наприкінці речення — звіт про роботу, не вкладення', () => {
+  test('a text file at the end of a sentence — a work report, not an attachment', () => {
     const r = extractMedia(`Оновив ${note}`)
     assert.deepEqual(r.paths, [])
     assert.equal(r.text, `Оновив ${note}`)
   })
-  test('неіснуючий файл лишається текстом', () => {
+  test('a nonexistent file stays text', () => {
     assert.deepEqual(extractMedia(`Готово: ${join(dir, 'nope.zip')}`).paths, [])
   })
 })

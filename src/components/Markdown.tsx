@@ -16,7 +16,7 @@ function textOf(node: ReactNode): string {
   return ''
 }
 
-export function CopyButton({ text, label = t('Копіювати'), className = '' }: { text: string; label?: string; className?: string }) {
+export function CopyButton({ text, label = t('Copy'), className = '' }: { text: string; label?: string; className?: string }) {
   const [done, setDone] = useState(false)
   return (
     <button
@@ -44,15 +44,15 @@ const components: Components = {
     return (
       <div className="code-block">
         <div className="code-head">
-          <span>{lang || t('код')}</span>
-          <CopyButton text={textOf(children).replace(/\n$/, '')} label={t('Копіювати код')} />
+          <span>{lang || t('code')}</span>
+          <CopyButton text={textOf(children).replace(/\n$/, '')} label={t('Copy code')} />
         </div>
         <pre>{children}</pre>
       </div>
     )
   },
   a({ href, children }) {
-    // Нотатка з бази знань, згадана у відповіді (див. linkifyNotes).
+    // A knowledge-base note mentioned in the answer (see linkifyNotes).
     if (href?.startsWith('kbnote:')) {
       const path = decodeURIComponent(href.slice('kbnote:'.length))
       return (
@@ -70,9 +70,9 @@ const components: Components = {
         </a>
       )
     }
-    // Посилання Hermes на нотатки Obsidian відкриваються в базі знань чату.
+    // Hermes links to Obsidian notes open in the chat's knowledge base.
     if (href?.startsWith('obsidian://')) {
-      // Текст посилання — сама адреса? Показуємо назву нотатки.
+      // Is the link text the address itself? Show the note title.
       const text = textOf(children)
       const label = !text || text.startsWith('obsidian://') ? obsidianTitle(href) : children
       return (
@@ -88,7 +88,7 @@ const components: Components = {
         </a>
       )
     }
-    // Голу адресу показуємо коротко, як у повідомленнях користувача: без https://www.
+    // Show a bare address briefly, like in user messages: without https://www.
     const bare = href && /^https?:\/\//.test(href) && textOf(children) === href
     return (
       <a href={href} target="_blank" rel="noreferrer noopener" title={bare ? href : undefined}>
@@ -109,8 +109,8 @@ const components: Components = {
 }
 
 /**
- * Картинка з Markdown. Свої файли показуємо одразу, а чужі адреси — лише після кліку: браузер сам ходить
- * за картинкою, тож підкинута Hermes сторінка (prompt injection) могла б винести дані в адресі картинки.
+ * Image from Markdown. Own files are shown immediately, while foreign addresses — only after a click: the browser fetches
+ * the image by itself, so a page injected by Hermes (prompt injection) could leak data in the image address.
  */
 function MdImage({ src, alt }: { src: string; alt: string }) {
   const own = src.startsWith('/') && !src.startsWith('//')
@@ -120,32 +120,32 @@ function MdImage({ src, alt }: { src: string; alt: string }) {
   try {
     host = new URL(src).host
   } catch {
-    /* лишаємо як є */
+    /* leave as is */
   }
   return (
     <button type="button" className="md-image-gate" onClick={() => setShown(true)} title={src}>
       <ImageOff size={16} />
       <span>
-        {t('Картинка з')} <b>{host}</b>
-        {alt ? ` · ${alt}` : ''} — {t('показати')}
+        {t('Image from')} <b>{host}</b>
+        {alt ? ` · ${alt}` : ''} — {t('show')}
       </span>
     </button>
   )
 }
 
-/** Назва нотатки з obsidian://open?...&file=Сховище%2FПапка%2FНазва → «Назва». */
+/** Note name from obsidian://open?...&file=Vault%2FFolder%2FTitle → «Title». */
 function obsidianTitle(href: string): string {
   try {
     const file = new URL(href).searchParams.get('file') ?? ''
-    return file.split('/').pop()?.replace(/\.md$/i, '') || t('Нотатка')
+    return file.split('/').pop()?.replace(/\.md$/i, '') || t('Note')
   } catch {
-    return t('Нотатка')
+    return t('Note')
   }
 }
 
 /**
- * Hermes часто пише obsidian://… голим текстом, а Markdown автоматично робить посиланнями лише http(s).
- * Обгортаємо такі адреси в посилання (окрім коду), щоб вони відкривались у базі знань.
+ * Hermes often writes obsidian://… as plain text, while Markdown only auto-links http(s).
+ * We wrap such addresses in links (except in code) so they open in the knowledge base.
  */
 function linkifyObsidian(text: string): string {
   if (!text.includes('obsidian://')) return text

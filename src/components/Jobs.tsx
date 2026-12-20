@@ -44,9 +44,9 @@ function StatusPill({ job }: { job: Job }) {
   return <span className={`pill pill-${s}`}>{t(STATUS_LABEL[s])}</span>
 }
 
-// ---------- Список ----------
+// ---------- List ----------
 
-/** Перейти в чат застосунку без перезавантаження сторінки (cmd/ctrl-клік — у новій вкладці). */
+/** Go to the app chat without reloading the page (cmd/ctrl-click — in a new tab). */
 function openChat(e: React.MouseEvent, chatId: string) {
   if (e.metaKey || e.ctrlKey) return
   e.preventDefault()
@@ -59,10 +59,10 @@ function JobRow({ job, now, onOpen, onToggle, extra }: { job: Job; now: number; 
   const toggleable = status !== 'done'
   const isOn = status !== 'paused' && status !== 'done'
   const when =
-    status === 'done' ? t('виконано {when}', { when: relative(job.last_run_at, now) }) : status === 'paused' ? t('на паузі') : nextRun(job.next_run_at, now)
+    status === 'done' ? t('done {when}', { when: relative(job.last_run_at, now) }) : status === 'paused' ? t('paused') : nextRun(job.next_run_at, now)
   return (
     <div className={`job-row is-${status}`}>
-      {/* Увесь рядок відкриває задачу (::after кнопки), а перемикач і «У чат» — окремі кнопки поверх. */}
+      {/* The whole row opens the job (the button's ::after), while the switch and "Open chat" are separate buttons on top. */}
       <button type="button" className="job-row-open" onClick={onOpen}>
       <span className="job-row-icon">
         {status === 'error' ? <AlertTriangle size={16} /> : job.no_agent ? <FileCode2 size={16} /> : job.schedule.kind === 'once' ? <CalendarClock size={16} /> : <Repeat size={16} />}
@@ -71,11 +71,11 @@ function JobRow({ job, now, onOpen, onToggle, extra }: { job: Job; now: number; 
         <span className="job-row-name">{job.name}</span>
         <span className="job-row-sub">
           {describeSchedule(job.schedule)}
-          {/* В одноразової задачі розклад уже і є час запуску. */}
+          {/* For a one-off job the schedule is already the run time. */}
           {(status !== 'active' || job.schedule.kind !== 'once') && (
             <>
               {' · '}
-              <span className={status === 'error' ? 'is-error' : ''}>{status === 'error' ? t('остання спроба не вдалася') : when}</span>
+              <span className={status === 'error' ? 'is-error' : ''}>{status === 'error' ? t('last attempt failed') : when}</span>
             </>
           )}
         </span>
@@ -86,7 +86,7 @@ function JobRow({ job, now, onOpen, onToggle, extra }: { job: Job; now: number; 
         <Switch
           on={isOn}
           busy={busy}
-          label={isOn ? t('Поставити на паузу') : t('Продовжити')}
+          label={isOn ? t('Pause') : t('Resume')}
           onChange={async (v) => {
             setBusy(true)
             await onToggle(v)
@@ -98,7 +98,7 @@ function JobRow({ job, now, onOpen, onToggle, extra }: { job: Job; now: number; 
   )
 }
 
-/** Чат, у який пишуть задачі: останній результат і самі задачі. */
+/** The chat jobs write to: the latest result and the jobs themselves. */
 function ChatCard({ chat, jobs, now, row }: { chat: JobChatInfo; jobs: Job[]; now: number; row: (j: Job) => ReactNode }) {
   return (
     <div className="chat-card">
@@ -111,14 +111,14 @@ function ChatCard({ chat, jobs, now, row }: { chat: JobChatInfo; jobs: Job[]; no
         <ChevronRight size={18} className="chat-card-go" />
       </a>
       <a className="chat-card-last" href={`/c/${chat.id}`} onClick={(e) => openChat(e, chat.id)}>
-        {chat.last ? chat.last.text : t('Ще нічого не надсилали — перше повідомлення прийде після запуску задачі.')}
+        {chat.last ? chat.last.text : t('Nothing sent yet — the first message arrives after the job runs.')}
       </a>
       <div className="job-rows">{jobs.map(row)}</div>
     </div>
   )
 }
 
-/** Згортувана група (службові, виконані). */
+/** Collapsible group (service, completed). */
 function Fold({ title, hint, count, children }: { title: string; hint: string; count: number; children: ReactNode }) {
   const [open, setOpen] = useState(false)
   return (
@@ -192,13 +192,13 @@ function JobsList({ go, sidebarOpen, openSidebar, flash }: Props) {
     }
   }
 
-  /** Перенести задачу в окремий чат: далі вона пише туди, а не в Telegram. */
+  /** Move the job to a separate chat: after that it writes there, not to Telegram. */
   const moveToChat = async (job: Job) => {
     setMoving(job.id)
     try {
       await api.updateJob(job.id, { deliver: 'webchat:new' })
       await load()
-      setNotice(t('«{name}» тепер пише в окремий чат', { name: job.name }))
+      setNotice(t('«{name}» now writes to a separate chat', { name: job.name }))
       setTimeout(() => setNotice(''), 3000)
     } catch (e) {
       flash(e)
@@ -215,14 +215,14 @@ function JobsList({ go, sidebarOpen, openSidebar, flash }: Props) {
       type="button"
       className="job-move"
       disabled={moving != null}
-      title={t('Результати приходитимуть в окремий чат замість поточного місця')}
+      title={t('Results will arrive in a separate chat instead of the current destination')}
       onClick={(e) => {
         e.stopPropagation()
         void moveToChat(j)
       }}
     >
       {moving === j.id ? <Loader2 size={14} className="spin" /> : <MessageSquarePlus size={14} />}
-      <span>{t('У чат')}</span>
+      <span>{t('To chat')}</span>
     </button>
   )
 
@@ -231,11 +231,11 @@ function JobsList({ go, sidebarOpen, openSidebar, flash }: Props) {
   return (
     <>
       <TopBar
-        title={t('Розклад')}
+        title={t('Schedule')}
         sidebarOpen={sidebarOpen}
         openSidebar={openSidebar}
         right={
-          <button type="button" className="icon-btn only-wide" aria-label={t('Нова задача')} title={t('Нова задача')} onClick={() => go({ kind: 'new' })}>
+          <button type="button" className="icon-btn only-wide" aria-label={t('New job')} title={t('New job')} onClick={() => go({ kind: 'new' })}>
             <Plus size={22} />
           </button>
         }
@@ -243,13 +243,13 @@ function JobsList({ go, sidebarOpen, openSidebar, flash }: Props) {
       <div className="jobs-scroll">
         <div className="jobs-inner">
           <div className="jobs-hero">
-            <h1>{t('Розклад')}</h1>
+            <h1>{t('Schedule')}</h1>
             <p>
               {jobs == null
-                ? t('Завантажую задачі Hermes…')
+                ? t('Loading Hermes jobs…')
                 : jobs.length === 0
-                  ? t('Задачі, які Hermes виконує сам за розкладом.')
-                  : `${t('{n} активних', { n: groups.active })}${groups.paused ? ` · ${t('{n} на паузі', { n: groups.paused })}` : ''}${soonest ? ` · ${t('наступна {when}', { when: nextRun(soonest.next_run_at, now) })}` : ''}`}
+                  ? t('Jobs that Hermes runs on its own, on a schedule.')
+                  : `${t('{n} active', { n: groups.active })}${groups.paused ? ` · ${t('{n} paused', { n: groups.paused })}` : ''}${soonest ? ` · ${t('next {when}', { when: nextRun(soonest.next_run_at, now) })}` : ''}`}
             </p>
           </div>
           {jobs == null && (
@@ -262,15 +262,15 @@ function JobsList({ go, sidebarOpen, openSidebar, flash }: Props) {
               <div className="jobs-empty-icon">
                 <CalendarClock size={30} />
               </div>
-              <p>{t('Ще немає жодної задачі. Попроси Hermes у будь-якому чаті нагадувати, перевіряти чи збирати щось регулярно — або створи її тут.')}</p>
+              <p>{t('No jobs yet. Ask Hermes in any chat to remind, check or collect something regularly — or create one here.')}</p>
               <button type="button" className="btn btn-primary" onClick={() => go({ kind: 'new' })}>
-                <Plus size={16} /> {t('Нова задача')}
+                <Plus size={16} /> {t('New job')}
               </button>
             </div>
           )}
           {jobs != null && jobs.length > 0 && (
             <section className="jobs-section">
-              <h2>{t('Чати')}</h2>
+              <h2>{t('Chats')}</h2>
               {chatCards.length ? (
                 <div className="jobs-grid">
                   {chatCards.map((c) => (
@@ -281,7 +281,7 @@ function JobsList({ go, sidebarOpen, openSidebar, flash }: Props) {
                 <div className="jobs-tip">
                   <MessageSquare size={20} />
                   <p>
-                    {t('Задача може писати в окремий чат: результати збираються в одній розмові, їх можна розпитати, а саму задачу змінити чи вимкнути словами. Натисни «У чат» біля задачі нижче або створи нову.')}
+                    {t('A job can write to a separate chat: results collect in one conversation, where you can ask about them and change or disable the job in words. Tap «To chat» next to a job below, or create a new one.')}
                   </p>
                 </div>
               )}
@@ -294,18 +294,18 @@ function JobsList({ go, sidebarOpen, openSidebar, flash }: Props) {
             </section>
           ))}
           {groups.service.length > 0 && (
-            <Fold title={t('Службові')} hint={t('скрипти й задачі без сповіщень')} count={groups.service.length}>
+            <Fold title={t('Service')} hint={t('scripts and jobs without notifications')} count={groups.service.length}>
               {groups.service.map((j) => row(j))}
             </Fold>
           )}
           {groups.done.length > 0 && (
-            <Fold title={t('Виконані')} hint={t('одноразові, що вже відпрацювали')} count={groups.done.length}>
+            <Fold title={t('Completed')} hint={t('one-offs that already ran')} count={groups.done.length}>
               {groups.done.map((j) => row(j))}
             </Fold>
           )}
         </div>
       </div>
-      <button type="button" className="fab only-narrow" onClick={() => go({ kind: 'new' })} aria-label={t('Нова задача')}>
+      <button type="button" className="fab only-narrow" onClick={() => go({ kind: 'new' })} aria-label={t('New job')}>
         <Plus size={24} />
       </button>
       {notice && <div className="toast toast-ok">{notice}</div>}
@@ -313,7 +313,7 @@ function JobsList({ go, sidebarOpen, openSidebar, flash }: Props) {
   )
 }
 
-// ---------- Задача ----------
+// ---------- Job ----------
 
 function RunRow({ run, now }: { run: JobRun; now: number }) {
   const [open, setOpen] = useState(false)
@@ -333,8 +333,8 @@ function RunRow({ run, now }: { run: JobRun; now: number }) {
         <span className={`run-dot ${run.endedAt ? (ok ? 'is-ok' : 'is-bad') : 'is-live'}`} />
         <span className="run-when">{relative(run.startedAt, now)}</span>
         <span className="run-meta">
-          {run.endedAt ? duration(run.endedAt - run.startedAt) : t('виконується')}
-          {run.tools ? ` · ${run.tools} ${plural(run.tools, t('дія'), t('дії'), t('дій'))}` : ''}
+          {run.endedAt ? duration(run.endedAt - run.startedAt) : t('running')}
+          {run.tools ? ` · ${run.tools} ${plural(run.tools, t('action'), t('actions'), t('actions'))}` : ''}
         </span>
         <ChevronDown size={16} className="run-chevron" />
       </button>
@@ -347,7 +347,7 @@ function RunRow({ run, now }: { run: JobRun; now: number }) {
           ) : output ? (
             <Markdown text={output} />
           ) : (
-            <span className="muted">{t('Без текстового результату.')}</span>
+            <span className="muted">{t('No text result.')}</span>
           )}
         </div>
       )}
@@ -367,7 +367,7 @@ function JobPage({ route, go, sidebarOpen, openSidebar, flash }: Props) {
   const now = useTick()
   useAutosize(area, form.prompt, 360)
 
-  // Чати з задачами: щоб показати «Чат «назва»» серед варіантів доставки. Перечитуємо, коли зв'язок змінився.
+  // Chats with jobs: to show "Chat «name»" among delivery options. Re-read when the connection changed.
   useEffect(() => {
     api.jobChats().then(setChats).catch(() => {})
   }, [job?.chatId])
@@ -377,7 +377,7 @@ function JobPage({ route, go, sidebarOpen, openSidebar, flash }: Props) {
   useEffect(loadRuns, [loadRuns])
 
   const status = job ? jobStatus(job) : 'active'
-  /** Назад до списку; незбережені зміни — спершу спитати. */
+  /** Back to the list; unsaved changes — ask first. */
   const back = () => (dirty ? setConfirmLeave(true) : toList())
 
   const onSave = async () => {
@@ -386,7 +386,7 @@ function JobPage({ route, go, sidebarOpen, openSidebar, flash }: Props) {
   }
   const onAct = async (action: 'pause' | 'resume' | 'run') => {
     if (!(await act(action)) || action !== 'run') return
-    show(t('Запущено — результат прийде туди, куди надсилається задача'), 4000)
+    show(t('Started — the result goes wherever the job delivers'), 4000)
     setTimeout(loadRuns, 4000)
   }
   const onRemove = async () => {
@@ -396,7 +396,7 @@ function JobPage({ route, go, sidebarOpen, openSidebar, flash }: Props) {
   if (id && !job) {
     return (
       <>
-        <TopBar title={t('Задача')} back={toList} sidebarOpen={sidebarOpen} openSidebar={openSidebar} />
+        <TopBar title={t('Task')} back={toList} sidebarOpen={sidebarOpen} openSidebar={openSidebar} />
         <div className="jobs-loading">
           <Loader2 size={22} className="spin" />
         </div>
@@ -406,17 +406,17 @@ function JobPage({ route, go, sidebarOpen, openSidebar, flash }: Props) {
 
   const linked = job?.chatId ? chats.find((c) => c.id === job.chatId) : undefined
   const deliverOptions = [
-    ...(linked && job ? [{ v: job.deliver, label: t('Чат «{title}»', { title: linked.title }) }] : []),
-    { v: 'webchat:new', label: linked ? t('Новий чат') : t('Окремий чат') },
+    ...(linked && job ? [{ v: job.deliver, label: t('Chat «{title}»', { title: linked.title }) }] : []),
+    { v: 'webchat:new', label: linked ? t('New chat') : t('Separate chat') },
     { v: 'telegram', label: 'Telegram' },
     ...(job?.origin?.platform && !['telegram', 'api_server', 'local'].includes(job.origin.platform) ? [{ v: 'origin', label: deliverLabel({ deliver: 'origin', origin: job.origin }) }] : []),
-    { v: 'local', label: t('Лише зберігати') },
+    { v: 'local', label: t('Save only') },
   ]
   if (!deliverOptions.some((o) => o.v === form.deliver)) deliverOptions.unshift({ v: form.deliver, label: deliverLabel({ deliver: form.deliver, origin: job?.origin ?? null }) })
 
   return (
     <>
-      <TopBar title={job ? t('Задача') : t('Нова задача')} back={back} sidebarOpen={sidebarOpen} openSidebar={openSidebar} />
+      <TopBar title={job ? t('Task') : t('New job')} back={back} sidebarOpen={sidebarOpen} openSidebar={openSidebar} />
       <div className="jobs-scroll">
         <div className="jobs-inner job-page">
           {job && (
@@ -425,31 +425,31 @@ function JobPage({ route, go, sidebarOpen, openSidebar, flash }: Props) {
                 <StatusPill job={job} />
                 {job.no_agent && (
                   <span className="job-tag">
-                    <FileCode2 size={12} /> {t('скрипт')} {job.script}
+                    <FileCode2 size={12} /> {t('script')} {job.script}
                   </span>
                 )}
               </div>
               <h1>{job.name}</h1>
               <div className="job-hero-next">
                 {status === 'paused' ? (
-                  t('На паузі')
+                  t('Paused')
                 ) : status === 'done' ? (
-                  t('Виконано {when}', { when: relative(job.last_run_at, now) })
+                  t('Done {when}', { when: relative(job.last_run_at, now) })
                 ) : (
                   <>
-                    {t('Наступний запуск')} <b>{nextRun(job.next_run_at, now)}</b>
+                    {t('Next run')} <b>{nextRun(job.next_run_at, now)}</b>
                   </>
                 )}
               </div>
               <div className="job-actions">
                 <button type="button" className="job-action" disabled={!!busy} onClick={() => void onAct('run')}>
                   <span>{busy === 'run' ? <Loader2 size={20} className="spin" /> : <Zap size={20} />}</span>
-                  {t('Запустити')}
+                  {t('Run')}
                 </button>
                 {status !== 'done' && (
                   <button type="button" className="job-action" disabled={!!busy} onClick={() => void onAct(status === 'paused' ? 'resume' : 'pause')}>
                     <span>{status === 'paused' ? <Play size={20} /> : <Pause size={20} />}</span>
-                    {status === 'paused' ? t('Продовжити') : t('Пауза')}
+                    {status === 'paused' ? t('Resume') : t('Pause')}
                   </button>
                 )}
                 {job.chatId && (
@@ -461,25 +461,25 @@ function JobPage({ route, go, sidebarOpen, openSidebar, flash }: Props) {
                     <span>
                       <MessageSquare size={20} />
                     </span>
-                    {t('Чат')}
+                    {t('Chat')}
                   </a>
                 )}
                 <button type="button" className="job-action is-danger" disabled={!!busy} onClick={() => setConfirmDelete(true)}>
                   <span>
                     <Trash2 size={20} />
                   </span>
-                  {t('Видалити')}
+                  {t('Delete')}
                 </button>
               </div>
               {confirmDelete && (
                 <div className="confirm">
-                  <span>{t('Видалити задачу «{name}» назавжди?', { name: job.name })}</span>
+                  <span>{t('Delete the job «{name}» permanently?', { name: job.name })}</span>
                   <div>
                     <button type="button" className="btn" onClick={() => setConfirmDelete(false)}>
-                      {t('Скасувати')}
+                      {t('Cancel')}
                     </button>
                     <button type="button" className="btn btn-danger-solid" disabled={busy === 'delete'} onClick={() => void onRemove()}>
-                      {busy === 'delete' ? <Loader2 size={16} className="spin" /> : t('Видалити')}
+                      {busy === 'delete' ? <Loader2 size={16} className="spin" /> : t('Delete')}
                     </button>
                   </div>
                 </div>
@@ -487,7 +487,7 @@ function JobPage({ route, go, sidebarOpen, openSidebar, flash }: Props) {
               {(job.last_error || job.last_delivery_error) && status !== 'done' && (
                 <div className="msg-error">
                   <AlertTriangle size={16} />
-                  <span>{job.last_error || t('Не вдалося доставити: {error}', { error: job.last_delivery_error ?? '' })}</span>
+                  <span>{job.last_error || t('Could not deliver: {error}', { error: job.last_delivery_error ?? '' })}</span>
                 </div>
               )}
             </div>
@@ -495,30 +495,30 @@ function JobPage({ route, go, sidebarOpen, openSidebar, flash }: Props) {
 
           <div className="form-card">
             <label className="field">
-              <span className="field-label">{t('Назва')}</span>
-              <input value={form.name} placeholder={t('Наприклад, ранковий дайджест')} onChange={(e) => setForm({ ...form, name: e.target.value })} />
+              <span className="field-label">{t('Name')}</span>
+              <input value={form.name} placeholder={t('For example, morning digest')} onChange={(e) => setForm({ ...form, name: e.target.value })} />
             </label>
             <label className="field">
-              <span className="field-label">{job?.no_agent ? t('Опис') : t('Що зробити')}</span>
+              <span className="field-label">{job?.no_agent ? t('Description') : t('What to do')}</span>
               <textarea
                 ref={area}
                 rows={4}
                 value={form.prompt}
-                placeholder={t('Що Hermes має зробити щоразу. Пиши як у чаті: «Збери головні новини про ШІ за добу й коротко підсумуй».')}
+                placeholder={t('What Hermes should do each time. Write it like in a chat: "Collect the main AI news of the day and summarize it briefly".')}
                 onChange={(e) => setForm({ ...form, prompt: e.target.value })}
               />
-              {job?.no_agent && <span className="field-hint">{t('Ця задача запускає скрипт без агента, текст лише описує її.')}</span>}
+              {job?.no_agent && <span className="field-hint">{t('This job runs a script without an agent; the text only describes it.')}</span>}
             </label>
           </div>
 
           <div className="form-card">
-            <span className="field-label">{t('Коли')}</span>
+            <span className="field-label">{t('When')}</span>
             <ScheduleEditor value={form.draft} onChange={(draft) => setForm({ ...form, draft })} />
           </div>
 
           <div className="form-card">
             <span className="field-label">
-              <Send size={13} /> {t('Куди надсилати результат')}
+              <Send size={13} /> {t('Where to send the result')}
             </span>
             <div className="seg seg-wide">
               {deliverOptions.map((o) => (
@@ -529,18 +529,18 @@ function JobPage({ route, go, sidebarOpen, openSidebar, flash }: Props) {
             </div>
             {form.deliver === 'webchat:new' && (
               <span className="field-hint">
-                {t("{after} з'явиться чат «{name}» у групі «Задачі». Туди приходитимуть результати, і там можна попросити змінити чи вимкнути задачу.", { after: job ? t('Після збереження') : t('Після створення'), name: form.name.trim() || t('Задача') })}
+                {t("{after}, a chat «{name}» appears in the «Jobs» group. Results arrive there, and you can ask to change or disable the job from there.", { after: job ? t('After saving') : t('After creation'), name: form.name.trim() || t('Task') })}
               </span>
             )}
             {form.draft.mode !== 'once' && (
               <div className="field-inline repeat-row">
-                <span>{t('Повторів')}</span>
+                <span>{t('Repeats')}</span>
                 <div className="seg seg-small">
                   <button type="button" aria-pressed={form.repeat == null} className={form.repeat == null ? 'is-on' : ''} onClick={() => setForm({ ...form, repeat: null })}>
-                    {t('Без обмежень')}
+                    {t('No limit')}
                   </button>
                   <button type="button" aria-pressed={form.repeat != null} className={form.repeat != null ? 'is-on' : ''} onClick={() => setForm({ ...form, repeat: form.repeat ?? 10 })}>
-                    {t('Обмежити')}
+                    {t('Limit')}
                   </button>
                 </div>
                 {form.repeat != null && (
@@ -548,16 +548,16 @@ function JobPage({ route, go, sidebarOpen, openSidebar, flash }: Props) {
                 )}
               </div>
             )}
-            {job && job.repeat.completed > 0 && <span className="field-hint">{t('Виконано разів: {n}', { n: job.repeat.completed })}</span>}
+            {job && job.repeat.completed > 0 && <span className="field-hint">{t('Times run: {n}', { n: job.repeat.completed })}</span>}
           </div>
 
           {job && (
             <section className="runs">
-              <h2>{t('Історія запусків')}</h2>
+              <h2>{t('Run history')}</h2>
               {runs == null ? (
                 <Loader2 size={18} className="spin" />
               ) : runs.length === 0 ? (
-                <p className="muted">{job.no_agent ? t('Скрипт не зберігає історію в Hermes.') : t('Ще не запускалась.')}</p>
+                <p className="muted">{job.no_agent ? t('The script does not keep history in Hermes.') : t('Has not run yet.')}</p>
               ) : (
                 runs.map((r) => <RunRow key={r.sessionId} run={r} now={now} />)
               )}
@@ -568,25 +568,25 @@ function JobPage({ route, go, sidebarOpen, openSidebar, flash }: Props) {
 
       {!confirmLeave && (dirty || !job) && (
         <div className="save-bar">
-          {invalid && (dirty || form.name) ? <span className="save-hint">{invalid}</span> : <span className="save-hint">{job ? t('Є незбережені зміни') : t('Нова задача')}</span>}
+          {invalid && (dirty || form.name) ? <span className="save-hint">{invalid}</span> : <span className="save-hint">{job ? t('Unsaved changes') : t('New job')}</span>}
           {job && (
             <button type="button" className="btn" onClick={reset}>
-              {t('Скасувати')}
+              {t('Cancel')}
             </button>
           )}
           <button type="button" className="btn btn-primary" disabled={!!invalid || busy === 'save'} onClick={() => void onSave()}>
-            {busy === 'save' ? <Loader2 size={16} className="spin" /> : job ? t('Зберегти') : t('Створити')}
+            {busy === 'save' ? <Loader2 size={16} className="spin" /> : job ? t('Save') : t('Create')}
           </button>
         </div>
       )}
       {confirmLeave && (
         <div className="save-bar is-warn">
-          <span className="save-hint">{t('Зміни не збережено. Вийти без збереження?')}</span>
+          <span className="save-hint">{t('Changes are unsaved. Leave without saving?')}</span>
           <button type="button" className="btn" onClick={() => setConfirmLeave(false)}>
-            {t('Лишитись')}
+            {t('Stay')}
           </button>
           <button type="button" className="btn btn-danger-solid" onClick={toList}>
-            {t('Не зберігати')}
+            {t('Don\'t save')}
           </button>
         </div>
       )}

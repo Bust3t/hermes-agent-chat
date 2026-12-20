@@ -1,4 +1,4 @@
-// Помилка рендеру в одній частині (кривий Markdown, незнайомий тип події) не має гасити весь застосунок.
+// A render error in one part (broken Markdown, an unknown event type) must not take down the whole app.
 import { Component, type ErrorInfo, type ReactNode } from 'react'
 import { t } from '../../i18n/index.ts'
 
@@ -22,9 +22,9 @@ export class ErrorBoundary extends Component<Props, { failed: boolean }> {
     return (
       this.props.fallback?.(this.reset) ?? (
         <div className="ui-error" role="alert">
-          <p>{t('Щось пішло не так під час показу сторінки.')}</p>
+          <p>{t('Something went wrong while displaying the page.')}</p>
           <button type="button" className="btn" onClick={() => location.reload()}>
-            {t('Перезавантажити')}
+            {t('Reload')}
           </button>
         </div>
       )
@@ -32,7 +32,7 @@ export class ErrorBoundary extends Component<Props, { failed: boolean }> {
   }
 }
 
-/** Повідомлення, яке не вдалося показати: решта розмови лишається. */
+/** A message that failed to display: the rest of the conversation remains. */
 export function MessageFallback() {
-  return <div className="msg-error ui-msg-error">{t('Це повідомлення не вдалося показати.')}</div>
+  return <div className="msg-error ui-msg-error">{t('This message couldn’t be displayed.')}</div>
 }

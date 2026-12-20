@@ -19,7 +19,7 @@ function fmt(sec: number) {
   return h ? `${h}:${String(m).padStart(2, '0')}:${r}` : `${m}:${r}`
 }
 
-/** Заглушка хвилі до декодування: стабільна для файлу, щоб не «стрибала». */
+/** Placeholder waveform until decoded: stable per file so it does not "jump". */
 function placeholder(seed: string): number[] {
   let x = 0
   for (const c of seed) x = (x * 31 + c.charCodeAt(0)) >>> 0
@@ -30,7 +30,7 @@ function placeholder(seed: string): number[] {
 }
 
 const peaksCache = new Map<string, number[]>()
-/** Один файл декодуємо раз, навіть якщо програвачів кілька. */
+/** Decode each file once, even with several players. */
 const decoding = new Map<string, Promise<number[] | null>>()
 
 function decodePeaks(id: string): Promise<number[] | null> {
@@ -82,7 +82,7 @@ export function AudioPlayer({ a }: { a: Attachment }) {
   const [real, setReal] = useState(peaksCache.has(a.id))
   const dragging = useRef(false)
 
-  // Справжня хвиля: файл тягнемо й декодуємо, лише коли програвач з'явився на екрані.
+  // Real waveform: fetch and decode the file only once the player has appeared on screen.
   useEffect(() => {
     const el = wave.current
     if (real || a.size > MAX_DECODE || !el) return
@@ -106,10 +106,10 @@ export function AudioPlayer({ a }: { a: Attachment }) {
     }
   }, [a.id, a.size, real])
 
-  // Одночасно грає лише один програвач.
+  // Only one player plays at a time.
   useEffect(() => on('audio-play', (id) => id !== a.id && audio.current?.pause()), [a.id])
 
-  // Плавний прогрес: timeupdate на iPhone приходить рідко.
+  // Smooth progress: timeupdate fires rarely on iPhone.
   useEffect(() => {
     if (!playing) return
     let raf = 0
@@ -158,7 +158,7 @@ export function AudioPlayer({ a }: { a: Attachment }) {
           if (audio.current) audio.current.currentTime = 0
         }}
       />
-      <button type="button" className="audio-play" onClick={toggle} aria-label={playing ? t('Пауза') : t('Відтворити')}>
+      <button type="button" className="audio-play" onClick={toggle} aria-label={playing ? t('Pause') : t('Play')}>
         {playing ? <Pause size={20} fill="currentColor" strokeWidth={0} /> : <Play size={20} fill="currentColor" strokeWidth={0} className="audio-play-icon" />}
       </button>
       <div className="audio-main">
@@ -174,11 +174,11 @@ export function AudioPlayer({ a }: { a: Attachment }) {
               setSpeed(next)
               if (audio.current) audio.current.playbackRate = next
             }}
-            aria-label={t('Швидкість')}
+            aria-label={t('Speed')}
           >
             {speed}×
           </button>
-          <a href={`${uploadUrl(a.id)}?download`} download={a.name} className="audio-dl" aria-label={t('Завантажити')} title={t('Завантажити')}>
+          <a href={`${uploadUrl(a.id)}?download`} download={a.name} className="audio-dl" aria-label={t('Download')} title={t('Download')}>
             <Download size={16} />
           </a>
         </div>
@@ -186,7 +186,7 @@ export function AudioPlayer({ a }: { a: Attachment }) {
           ref={wave}
           className={`audio-wave ${real ? 'is-real' : ''}`}
           role="slider"
-          aria-label={t('Позиція')}
+          aria-label={t('Position')}
           aria-valuemin={0}
           aria-valuemax={Math.round(duration)}
           aria-valuenow={Math.round(time)}

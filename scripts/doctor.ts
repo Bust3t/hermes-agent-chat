@@ -1,4 +1,4 @@
-// Перевірка налаштування: npm run doctor. Нічого не змінює, лише каже, що готово, а що ні й як виправити.
+// Setup check: npm run doctor. Changes nothing, only reports what is ready, what isn't and how to fix it.
 import { execFileSync } from 'node:child_process'
 import { existsSync, readFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
@@ -20,7 +20,7 @@ import {
 } from '../server/config.ts'
 
 const DATA_DIR = process.env.DATA_DIR ?? join(ROOT, 'data')
-/** Найстаріша версія Hermes Agent, з якою чат перевірено. */
+/** Oldest Hermes Agent version the chat has been tested with. */
 const HERMES_TESTED = '0.22'
 const [TESTED_MAJOR, TESTED_MINOR] = HERMES_TESTED.split('.').map(Number) as [number, number]
 let problems = 0
@@ -32,50 +32,50 @@ const fail = (m: string, fix: string) => {
 }
 const section = (t: string) => console.log(`\n${t}`)
 
-section('Чат')
+section('Chat')
 const [major, minor] = process.versions.node.split('.').map(Number) as [number, number]
 if (major > 22 || (major === 22 && minor >= 18)) ok(`Node ${process.versions.node}`)
-else fail(`Node ${process.versions.node}`, 'потрібен Node 22.18 або новіший (сервер — TypeScript без збирання)')
-if (existsSync(join(ROOT, 'node_modules'))) ok('залежності встановлено')
-else fail('немає node_modules', 'npm ci')
-if (existsSync(join(ROOT, 'dist', 'index.html'))) ok('інтерфейс зібрано')
-else fail('інтерфейс не зібрано', 'npm run build')
+else fail(`Node ${process.versions.node}`, 'Node 22.18 or newer is required (the server is TypeScript with no build step)')
+if (existsSync(join(ROOT, 'node_modules'))) ok('dependencies installed')
+else fail('no node_modules', 'npm ci')
+if (existsSync(join(ROOT, 'dist', 'index.html'))) ok('frontend built')
+else fail('frontend not built', 'npm run build')
 const cfgFile = CONFIG_FILE
-if (!existsSync(cfgFile)) fail(`немає ${cfgFile} (логін і пароль)`, 'npm run setup')
+if (!existsSync(cfgFile)) fail(`no ${cfgFile} (username and password)`, 'npm run setup')
 else {
   const c = parseYaml(readFileSync(cfgFile, 'utf8')) as { username?: string; password?: string } | null
-  if (!c?.username || !c?.password) fail('у config.yaml немає username чи password', 'задай обидва поля')
-  else if (String(c.password).length < 12) warn('пароль коротший за 12 символів', 'краще довгий випадковий; після входу додай ключ доступу (Face ID) і вимкни пароль')
-  else ok(`вхід: ${c.username}`)
+  if (!c?.username || !c?.password) fail('config.yaml has no username or password', 'set both fields')
+  else if (String(c.password).length < 12) warn('password is shorter than 12 characters', 'a long random one is better; after signing in, add a passkey (Face ID) and disable the password')
+  else ok(`sign-in: ${c.username}`)
 }
-if (existsSync(join(ROOT, '.env'))) ok('.env знайдено')
-else warn('немає .env — працюють значення за замовчуванням', 'cp .env.example .env і заповни PUBLIC_HOST')
-console.log(`    адреса: ${PUBLIC_URL} (сервер слухає порт ${PORT})`)
-if (PUBLIC_HOST === 'localhost') warn('PUBLIC_HOST = localhost: чат відкриється лише на цьому комп’ютері', 'для телефона потрібен домен з HTTPS (Cloudflare Tunnel, Caddy тощо) і PUBLIC_HOST у .env')
-if (ROUTER_URL) console.log(`    роутер: ${ROUTER_URL}`)
+if (existsSync(join(ROOT, '.env'))) ok('.env found')
+else warn('no .env — defaults are in effect', 'cp .env.example .env and fill in PUBLIC_HOST')
+console.log(`    address: ${PUBLIC_URL} (the server listens on port ${PORT})`)
+if (PUBLIC_HOST === 'localhost') warn('PUBLIC_HOST = localhost: the chat opens on this computer only', 'for a phone you need a domain with HTTPS (Cloudflare Tunnel, Caddy, etc.) and PUBLIC_HOST in .env')
+if (ROUTER_URL) console.log(`    router: ${ROUTER_URL}`)
 
 section(`Hermes (${HERMES_HOME})`)
-if (!existsSync(HERMES_HOME)) fail('теки Hermes немає', 'встанови Hermes Agent або вкажи HERMES_HOME у .env')
+if (!existsSync(HERMES_HOME)) fail('no Hermes directory', 'install Hermes Agent or set HERMES_HOME in .env')
 else {
-  ok('тека Hermes є')
+  ok('Hermes directory exists')
   let key = ''
   try {
     key = /^API_SERVER_KEY=["']?([^"'\n]+)/m.exec(readFileSync(hermesPath('.env'), 'utf8'))?.[1] ?? ''
   } catch {
-    /* немає .env */
+    /* no .env */
   }
-  if (key) ok('API_SERVER_KEY є в .env Hermes')
-  else fail('у .env Hermes немає API_SERVER_KEY', 'увімкни API-сервер Hermes і задай API_SERVER_KEY (див. документацію Hermes)')
+  if (key) ok('API_SERVER_KEY is in Hermes\' .env')
+  else fail('no API_SERVER_KEY in Hermes\' .env', 'enable the Hermes API server and set API_SERVER_KEY (see the Hermes docs)')
   try {
     const r = await fetch(`${HERMES_URL}/health`, { signal: AbortSignal.timeout(4000) })
-    if (r.ok) ok(`API-сервер відповідає (${HERMES_URL})`)
-    else fail(`API-сервер відповів ${r.status}`, 'перевір, що gateway Hermes запущено з API-сервером')
+    if (r.ok) ok(`API server is responding (${HERMES_URL})`)
+    else fail(`API server answered ${r.status}`, 'check that the Hermes gateway is running with the API server')
   } catch {
-    fail(`API-сервер не відповідає (${HERMES_URL})`, 'запусти gateway Hermes: hermes gateway start')
+    fail(`API server is not responding (${HERMES_URL})`, 'start the Hermes gateway: hermes gateway start')
   }
-  if (existsSync(hermesPath('gateway.sock'))) ok('gateway.sock є (рідний протокол)')
-  else fail('немає gateway.sock', 'gateway Hermes не запущено: hermes gateway start')
-  if (!existsSync(HERMES_PYTHON)) fail(`немає Python Hermes: ${HERMES_PYTHON}`, 'задай HERMES_PYTHON або HERMES_AGENT_DIR у .env')
+  if (existsSync(hermesPath('gateway.sock'))) ok('gateway.sock exists (native protocol)')
+  else fail('no gateway.sock', 'the Hermes gateway is not running: hermes gateway start')
+  if (!existsSync(HERMES_PYTHON)) fail(`no Hermes Python: ${HERMES_PYTHON}`, 'set HERMES_PYTHON or HERMES_AGENT_DIR in .env')
   else {
     try {
       execFileSync(HERMES_PYTHON, ['-c', 'import hermes_cli.gateway_client'], {
@@ -83,67 +83,67 @@ else {
         stdio: 'ignore',
         timeout: 20_000,
       })
-      ok('міст до gateway імпортується')
+      ok('the bridge to the gateway imports')
     } catch {
-      fail('Python Hermes не імпортує hermes_cli.gateway_client', 'онови Hermes Agent або перевір HERMES_AGENT_DIR')
+      fail('Hermes Python does not import hermes_cli.gateway_client', 'update Hermes Agent or check HERMES_AGENT_DIR')
     }
   }
 
-  // Чат говорить внутрішнім протоколом gateway Hermes; перевірено з цією версією.
+  // The chat speaks the Hermes gateway's internal protocol; tested with this version.
   let version = ''
   try {
     version = execFileSync('git', ['describe', '--tags'], { cwd: HERMES_AGENT_DIR, timeout: 5000, stdio: ['ignore', 'pipe', 'ignore'] }).toString().trim()
   } catch {
-    /* не git-копія */
+    /* not a git copy */
   }
   const [vMajor = 0, vMinor = 0] = (/^v?(\d+)\.(\d+)/.exec(version)?.slice(1) ?? []).map(Number)
-  if (!version) warn('версію Hermes не визначено', `чат перевірено з Hermes ${HERMES_TESTED}; з іншими версіями протокол gateway може відрізнятись`)
+  if (!version) warn('Hermes version not determined', `the chat has been tested with Hermes ${HERMES_TESTED}; other versions may speak a different gateway protocol`)
   else if (vMajor > TESTED_MAJOR || (vMajor === TESTED_MAJOR && vMinor >= TESTED_MINOR)) ok(`Hermes ${version}`)
-  else fail(`Hermes ${version} старіший за ${HERMES_TESTED}`, 'онови Hermes Agent: hermes update')
+  else fail(`Hermes ${version} is older than ${HERMES_TESTED}`, 'update Hermes Agent: hermes update')
 
   let tz = process.env.HERMES_TIMEZONE ?? ''
   try {
     tz ||= String((parseYaml(readFileSync(hermesPath('config.yaml'), 'utf8')) as { timezone?: unknown } | null)?.timezone ?? '')
   } catch {
-    /* немає config.yaml */
+    /* no config.yaml */
   }
   const local = Intl.DateTimeFormat().resolvedOptions().timeZone
-  if (tz.trim()) ok(`часовий пояс розкладу: ${tz}`)
-  else warn('у Hermes не задано часовий пояс: після переходу на літній чи зимовий час перший запуск задачі може зсунутись на годину', `додай timezone: ${local} у ${hermesPath('config.yaml')}`)
+  if (tz.trim()) ok(`schedule time zone: ${tz}`)
+  else warn('no time zone set in Hermes: after a daylight saving switch the first job run may shift by an hour', `add timezone: ${local} to ${hermesPath('config.yaml')}`)
 }
 
-section('Hermes пише в чат (плагін webchat, необов’язково)')
+section('Hermes writes to the chat (webchat plugin, optional)')
 const pluginCfg = hermesPath('plugins', 'webchat', 'config.json')
-if (!existsSync(pluginCfg)) warn('плагін не встановлено: результати задач за розкладом не приходитимуть у чат', 'npm run setup:hermes')
+if (!existsSync(pluginCfg)) warn('plugin not installed: scheduled job results will not arrive in the chat', 'npm run setup:hermes')
 else {
   const mine = join(DATA_DIR, '.hermes-hook-token')
   let cfg: { url?: string; token_file?: string } = {}
   try {
     cfg = JSON.parse(readFileSync(pluginCfg, 'utf8')) as typeof cfg
   } catch {
-    /* зіпсований файл — нижче скажемо перевстановити */
+    /* corrupted file — below we say to reinstall */
   }
-  if (!existsSync(mine)) warn('чат ще не запускався, ключа для плагіна немає', 'npm start, потім npm run setup:hermes')
+  if (!existsSync(mine)) warn('the chat has not run yet, so there is no token for the plugin', 'npm start, then npm run setup:hermes')
   else if (!cfg.token_file || !existsSync(cfg.token_file) || readFileSync(cfg.token_file, 'utf8').trim() !== readFileSync(mine, 'utf8').trim())
-    warn('плагін налаштовано на інший чат або без ключа', 'npm run setup:hermes')
-  else ok(`плагін налаштовано на ${cfg.url}`)
+    warn('the plugin is configured for another chat or has no token', 'npm run setup:hermes')
+  else ok(`the plugin is configured for ${cfg.url}`)
 }
 
-section('База знань (Obsidian, необов’язково)')
-if (!VAULT_PATH) console.log('    вимкнена: щоб увімкнути, задай VAULT_PATH у .env чату (шлях до сховища Obsidian)')
+section('Knowledge base (Obsidian, optional)')
+if (!VAULT_PATH) console.log('    disabled: to enable it, set VAULT_PATH in the chat .env (the path to the Obsidian vault)')
 else {
-  console.log(`    сховище: ${VAULT_PATH}`)
+  console.log(`    vault: ${VAULT_PATH}`)
   let mirror = ''
   try {
     mirror = String((JSON.parse(readFileSync(join(DATA_DIR, 'vault', '.mirror.json'), 'utf8')) as { source?: unknown }).source ?? '')
   } catch {
-    /* дзеркала немає */
+    /* no mirror */
   }
-  if (mirror && resolve(mirror) === VAULT_PATH) ok('копія сховища для чату оновлюється (дзеркало)')
-  else if (IS_MAC && VAULT_PATH.includes('/Library/Mobile Documents/')) warn('сховище в iCloud: служба чату туди не має доступу', 'npm run setup:vault-mirror (копія для чату)')
-  else if (existsSync(VAULT_PATH)) ok('тека сховища є')
-  else fail('теки сховища немає', 'перевір VAULT_PATH у .env чату')
+  if (mirror && resolve(mirror) === VAULT_PATH) ok('the vault copy for the chat is being updated (mirror)')
+  else if (IS_MAC && VAULT_PATH.includes('/Library/Mobile Documents/')) warn('the vault is in iCloud: the chat service has no access there', 'npm run setup:vault-mirror (a copy for the chat)')
+  else if (existsSync(VAULT_PATH)) ok('the vault directory exists')
+  else fail('no vault directory', 'check VAULT_PATH in the chat .env')
 }
 
-console.log(problems ? `\nПроблем: ${problems}. Виправ позначене ✗ і запусти ще раз.` : '\nУсе готово. Запуск: npm start')
+console.log(problems ? `\nProblems: ${problems}. Fix what is marked ✗ and run it again.` : '\nAll set. Start with: npm start')
 process.exit(problems ? 1 : 0)

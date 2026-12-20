@@ -1,4 +1,4 @@
-// Стан чатів на клієнті: список, повідомлення відкритих чатів, списки, і живі оновлення з сервера (SSE).
+// Chat state on the client: the list, messages of open chats, chat lists, and live updates from the server (SSE).
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { api } from '../api.ts'
 import { invalidateNoteIndex } from '../kb.ts'
@@ -19,21 +19,21 @@ export function upsert(list: Message[], m: Message) {
 const ACTIVE = new Set(['queued', 'running', 'stopping'])
 
 /**
- * Відповідь на запит могла вже застаріти: поки вона йшла, SSE приніс завершення ходу.
- * Завершене повідомлення не повертаємо назад у «працює».
+ * The answer to a request may already be stale: while it was on its way, SSE brought the end of the turn.
+ * We do not put a finished message back into "working".
  */
 function fresher(prev: Message | undefined, next: Message): Message {
   return prev && !ACTIVE.has(prev.status) && ACTIVE.has(next.status) ? prev : next
 }
 
 type Events = {
-  /** Чат зник (видалено тут, в іншій вкладці чи його немає на сервері). */
+  /** The chat is gone (deleted here, in another tab, or it does not exist on the server). */
   onGone: (chatId: string) => void
-  /** Помилка дії: показати користувачу. */
+  /** An action failed: show it to the user. */
   onError: (e: unknown) => void
 }
 
-/** Події SSE, що прийшли, поки чат вантажиться: знімок з сервера міг бути старішим за них. */
+/** SSE events that arrived while the chat was loading: the snapshot from the server may be older than they are. */
 type Pending = { messages: Message[]; chat: Chat | null }
 
 export function useChats(enabled: boolean, events: Events) {
@@ -50,7 +50,7 @@ export function useChats(enabled: boolean, events: Events) {
   const loadChats = useCallback(() => api.chats().then((c) => setChats(sortChats(c))), [])
   const loadLists = useCallback(() => api.lists().then(setLists), [])
 
-  /** Чат з повідомленнями. Події, що прийшли під час запиту, накладаються поверх знімка. */
+  /** A chat with messages. Events that arrived during the request are laid over the snapshot. */
   const loadChat = useCallback(
     async (id: string) => {
       const buf: Pending = { messages: [], chat: null }
@@ -71,7 +71,7 @@ export function useChats(enabled: boolean, events: Events) {
     [putChat],
   )
 
-  /** Відповідь сервера з чатом і повідомленнями (надсилання, повтор, редагування). */
+  /** The server's answer with the chat and messages (sending, retrying, editing). */
   const applyChat = useCallback(
     (r: { chat: Chat; messages: Message[] }, replace = false) => {
       putChat(r.chat)
@@ -92,7 +92,7 @@ export function useChats(enabled: boolean, events: Events) {
     void loadLists().catch(() => {})
   }, [enabled, loadChats, loadLists])
 
-  // ---------- Живі оновлення ----------
+  // ---------- Live updates ----------
 
   const openChats = useRef<() => string[]>(() => [])
   openChats.current = () => Object.keys(messages)
@@ -103,7 +103,7 @@ export function useChats(enabled: boolean, events: Events) {
     es.onopen = () => {
       if (!wasDown) return
       wasDown = false
-      // Поки зв'язку не було, щось могло змінитись: перечитуємо список і відкриті чати.
+      // While there was no connection, something may have changed: we reread the list and the open chats.
       void loadChats()
       void loadLists().catch(() => {})
       for (const id of openChats.current()) void loadChat(id)
@@ -121,7 +121,7 @@ export function useChats(enabled: boolean, events: Events) {
         if (p) p.chat = e.chat
         putChat(e.chat)
       } else if (e.type === 'chat-reset') {
-        // Історію заміщено на сервері: локальну копію чистимо, далі її наповнять події message.
+        // The history was replaced on the server: we clear the local copy, then message events fill it.
         const p = pending.current.get(e.chatId)
         if (p) p.messages = []
         setMessages((all) => (all[e.chatId] ? { ...all, [e.chatId]: [] } : all))
@@ -140,8 +140,8 @@ export function useChats(enabled: boolean, events: Events) {
     return () => es.close()
   }, [enabled, loadChats, loadLists, loadChat, putChat])
 
-  // ---------- Дії з чатами й списками ----------
-  // Інтерфейс змінюється одразу; якщо сервер відмовив — показуємо помилку й перечитуємо справжній стан.
+  // ---------- Actions with chats and lists ----------
+  // The interface changes at once; if the server refuses, we show an error and reread the real state.
 
   const optimistic = useCallback(
     (apply: () => void, request: Promise<unknown>, resync: () => Promise<unknown>) => {
@@ -164,7 +164,7 @@ export function useChats(enabled: boolean, events: Events) {
     [optimistic, loadChats],
   )
 
-  /** Чат на екрані: позначку знімаємо одразу, сервер передасть це іншим пристроям. */
+  /** The chat on screen: we clear the mark at once, the server passes that on to other devices. */
   const markRead = useCallback((id: string) => {
     setChats((c) => c.map((x) => (x.id === id && x.unread ? { ...x, unread: 0 } : x)))
     api.markRead(id).catch(() => {})

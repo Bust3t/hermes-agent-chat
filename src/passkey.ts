@@ -1,4 +1,4 @@
-// Ключі доступу (WebAuthn) на клієнті: вхід, автопідказка в полі логіна і реєстрація нових ключів.
+// Passkeys (WebAuthn) on the client: sign-in, autofill in the login field and registering new keys.
 import {
   WebAuthnAbortService,
   browserSupportsWebAuthn,
@@ -18,12 +18,12 @@ const call = <T>(method: string, path: string, body?: unknown) => request<T>(met
 
 export const supported = () => browserSupportsWebAuthn()
 
-/** Людська помилка замість технічної: скасування, таймаут, не той ключ. */
+/** A human error instead of a technical one: cancellation, timeout, wrong key. */
 function friendly(err: unknown): Error {
   const e = err as Error & { name?: string; code?: string }
-  if (e.name === 'NotAllowedError' || e.code === 'ERROR_CEREMONY_ABORTED') return new Error(t('Скасовано або час вийшов'))
-  if (e.name === 'InvalidStateError' || e.code === 'ERROR_AUTHENTICATOR_PREVIOUSLY_REGISTERED') return new Error(t('Цей ключ уже додано'))
-  if (e.name === 'AbortError') return new Error(t('Скасовано'))
+  if (e.name === 'NotAllowedError' || e.code === 'ERROR_CEREMONY_ABORTED') return new Error(t('Cancelled or timed out'))
+  if (e.name === 'InvalidStateError' || e.code === 'ERROR_AUTHENTICATOR_PREVIOUSLY_REGISTERED') return new Error(t('This key is already added'))
+  if (e.name === 'AbortError') return new Error(t('Cancelled'))
   return e instanceof Error ? e : new Error(String(e))
 }
 
@@ -40,7 +40,7 @@ export async function login(): Promise<void> {
   await post('/api/auth/passkey/login', { challengeId, response })
 }
 
-/** Автопідказка ключа в полі логіна (iPhone показує його над клавіатурою). Повертає true після входу. */
+/** Autofill of a key in the login field (iPhone shows it above the keyboard). Returns true after signing in. */
 export async function autofillLogin(): Promise<boolean> {
   if (!(await browserSupportsWebAuthnAutofill())) return false
   const { options, challengeId } = await post<{ options: Parameters<typeof startAuthentication>[0]['optionsJSON']; challengeId: string }>('/api/auth/passkey/options', { autofill: true })

@@ -5,12 +5,13 @@ It talks to Hermes over its native gateway protocol, so you see the agent work l
 permission requests — and you can manage scheduled tasks, browse the Obsidian knowledge base Hermes writes to,
 and get push notifications on your phone. One user, your own machine, no cloud.
 
-[Українською](README.uk.md) · [Architecture](docs/ARCHITECTURE.md) · [Security](SECURITY.md) · [Changelog](CHANGELOG.md)
+[Ukrainian version](README.uk.md) · [Architecture](docs/ARCHITECTURE.md) · [Security](SECURITY.md) · [Changelog](CHANGELOG.md)
 
 ![Chat with the agent's work steps expanded](docs/screenshots/chat.jpg)
 
-> **Interface language:** the UI is currently in Ukrainian only. The code, docs and this README are in English
-> and Ukrainian; translations of the interface are welcome (see [CONTRIBUTING](CONTRIBUTING.md)).
+> **Interface language:** the UI is in English by default, with a built-in Ukrainian overlay
+> (Settings → Language: Automatic / English / Українська). Code and docs are in English; a
+> [Ukrainian README](README.uk.md) is available.
 
 ## Features
 
@@ -225,7 +226,7 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) and [docs/ARCHITECTURE.md](docs/ARCHITECT
 - Conversations from Telegram or the terminal are not shown here — the chat only sees its own Hermes sessions.
 - Hermes waits `approvals.timeout` seconds (in `~/.hermes/config.yaml`) for a permission answer and then
   treats it as denied; this setting is shared by all Hermes channels.
-- The UI is in Ukrainian.
+- The UI is in English by default; Ukrainian is available through the built-in overlay (Settings → Language).
 
 ## License
 

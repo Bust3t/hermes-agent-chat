@@ -1,8 +1,8 @@
-"""Переклад коротких текстів допоміжною моделлю Hermes (та сама, що пише назви сесій).
+"""Translation of short texts with the Hermes helper model (the same one that writes session names).
 
-Запускається в середовищі Hermes (команду дає `hermes --print-runtime-command`), разовим процесом:
+Runs inside the Hermes environment (the command comes from `hermes --print-runtime-command`), as a one-off process:
   stdin:  {"texts": ["...", ...], "lang": "Ukrainian"}
-  stdout: {"translations": ["...", ...]}  або  {"error": "..."}
+  stdout: {"translations": ["...", ...]}  or  {"error": "..."}
 """
 import json
 import re
@@ -31,16 +31,16 @@ def main():
         timeout=90,
     )
     content = res.choices[0].message.content if hasattr(res, "choices") else str(res)
-    # Деякі моделі загортають відповідь у ```json … ```.
+    # Some models wrap the answer in ```json … ```.
     content = re.sub(r"^\s*```(?:json)?\s*|\s*```\s*$", "", content or "")
     out = json.loads(content)
     if not isinstance(out, list) or len(out) != len(texts) or not all(isinstance(x, str) for x in out):
-        raise ValueError("модель повернула не той формат")
+        raise ValueError("the model returned the wrong format")
     print(json.dumps({"translations": out}, ensure_ascii=False))
 
 
 if __name__ == "__main__":
     try:
         main()
-    except Exception as exc:  # одна відповідь у stdout, хай що сталося
+    except Exception as exc:  # one answer on stdout, no matter what happens
         print(json.dumps({"error": f"{type(exc).__name__}: {exc}"[:300]}, ensure_ascii=False))

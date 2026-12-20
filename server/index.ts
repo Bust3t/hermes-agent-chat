@@ -1,4 +1,4 @@
-// Сервер чату: статика, маршрути API і фонові задачі. Самі маршрути — у server/routes/.
+// The chat server: static files, API routes and background tasks. The routes themselves live in server/routes/.
 import { existsSync, statSync } from 'node:fs'
 import { readFile } from 'node:fs/promises'
 import { type IncomingMessage, type ServerResponse, createServer, request as httpRequest } from 'node:http'
@@ -30,7 +30,7 @@ const DIST = join(ROOT, 'dist')
 
 // ---------- API ----------
 
-/** Пінг для роутера: тримає сервер живим, поки Hermes працює (див. keepAlive нижче). */
+/** Ping for the router: keeps the server alive while Hermes is working (see keepAlive below). */
 const ping: Routes = ({ res, path }) => {
   if (path !== '/api/ping') return false
   res.writeHead(204, { 'Cache-Control': 'no-store' })
@@ -38,27 +38,27 @@ const ping: Routes = ({ res, path }) => {
   return true
 }
 
-/** Без входу: вхід, публічні посилання, хук Hermes. */
+/** Without login: sign-in, public links, the Hermes hook. */
 const PUBLIC: Routes[] = [loginRoutes, ping, publicShareRoutes, hookRoutes, pluginReturnRoute]
-/** Лише після входу. */
+/** Requires login. */
 const PRIVATE: Routes[] = [accountRoutes, eventsRoute, pushRoutes, settingsRoutes, shareRoutes, chatRoutes, kbRoutes, fileRoutes, jobRoutes, pluginRoutes, extensionRoutes, skillRoutes]
 
 async function api(c: Ctx) {
   if (c.method !== 'GET' && c.method !== 'HEAD' && c.method !== 'OPTIONS' && !sameOrigin(c.req)) {
-    throw new HttpError(403, 'Запит з іншого сайту відхилено')
+    throw new HttpError(403, 'Request from another site rejected')
   }
   for (const r of PUBLIC) if (await r(c)) return
-  if (!authed(c.req)) throw new HttpError(401, 'Потрібен вхід')
+  if (!authed(c.req)) throw new HttpError(401, 'Login required')
   for (const r of PRIVATE) if (await r(c)) return
-  throw new HttpError(404, 'Невідомий маршрут')
+  throw new HttpError(404, 'Unknown route')
 }
 
-// ---------- Сторінка й статика ----------
+// ---------- Page and static files ----------
 
 const EXT_MIME: Record<string, string> = {
   '.html': 'text/html; charset=utf-8',
   '.js': 'text/javascript; charset=utf-8',
-  // Воркер PDF.js.
+  // PDF.js worker.
   '.mjs': 'text/javascript; charset=utf-8',
   '.css': 'text/css; charset=utf-8',
   '.svg': 'image/svg+xml',
@@ -77,7 +77,7 @@ if (DEV) {
   const vite = await createVite({ root: ROOT, server: { middlewareMode: true }, appType: 'spa' })
   page = (req, res) => vite.middlewares(req, res)
 } else {
-  if (!existsSync(join(DIST, 'index.html'))) throw new Error('Немає dist/index.html: спершу зберіть інтерфейс (npm run build)')
+  if (!existsSync(join(DIST, 'index.html'))) throw new Error('No dist/index.html: build the UI first (npm run build)')
   const index = (await readFile(join(DIST, 'index.html'))).toString('utf8')
   page = async (_req, res, url) => {
     const file = normalize(join(DIST, decodeURIComponent(url.pathname)))
@@ -102,14 +102,14 @@ if (DEV) {
   }
 }
 
-// ---------- Сервер ----------
+// ---------- Server ----------
 
 function fail(res: ServerResponse, err: unknown) {
-  // Кривий URL (%E0 тощо) — помилка клієнта, а не сервера.
+  // A malformed URL (%E0 etc.) is a client error, not a server error.
   const badUrl = err instanceof URIError || (err as NodeJS.ErrnoException).code === 'ERR_INVALID_URL'
   const status = err instanceof HttpError ? err.status : badUrl ? 400 : 500
   if (status === 500) console.error(err)
-  if (!res.headersSent) send(res, status, { error: badUrl ? 'Некоректна адреса' : (err as Error).message })
+  if (!res.headersSent) send(res, status, { error: badUrl ? 'Malformed address' : (err as Error).message })
   else res.end()
 }
 
@@ -125,12 +125,12 @@ const server = createServer(async (req, res) => {
   }
 })
 
-// Помилка в якомусь фоновому обробнику не має класти чат для всіх: пишемо в журнал і працюємо далі.
+// An error in some background handler must not take the chat down for everyone: we log it and keep going.
 process.on('unhandledRejection', (err) => console.error('[unhandled]', err))
 
-// Роутер (якщо чат запущено за ним) зупиняє сервер після простою. Поки Hermes працює над задачею, стукаємо до себе
-// через роутер, щоб не пропустити подію і пуш. Без роутера це не потрібно. Результати розкладу Hermes приносить сам
-// (плагін webchat) — роутер підніме чат на цей запит.
+// The router (if the chat runs behind one) stops the server when idle. While Hermes is working on a task, we ping ourselves
+// through the router so we do not miss an event or a push. Not needed without a router. Hermes brings schedule results by itself
+// (the webchat plugin) — the router will bring the chat up for that request.
 if (!DEV && ROUTER_URL) {
   setInterval(() => {
     if (!activeRunCount()) return
@@ -155,7 +155,7 @@ setInterval(() => void sweepSpeech(), 24 * 3600_000).unref()
 
 server.listen(PORT, BIND_HOST, () => {
   console.log(`chat: http://${BIND_HOST}:${PORT}${DEV ? ' (dev)' : ''} → ${PUBLIC_URL}`)
-  // Сховище читаємо вже після старту: доступ до iCloud Drive не має затримувати сервер.
+  // We read the vault only after startup: iCloud Drive access must not delay the server.
   void watchVault((paths) => emit({ type: 'kb', paths }))
 })
 

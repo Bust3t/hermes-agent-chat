@@ -1,5 +1,5 @@
-// Клієнт до API-сервера Hermes Agent (127.0.0.1:8642): назви сесій, моделі, задачі за розкладом.
-// Самі розмови йдуть рідним протоколом gateway (gateway.ts, native.ts).
+// Client for the Hermes Agent API server (127.0.0.1:8642): session names, models, scheduled jobs.
+// The conversations themselves go over the native gateway protocol (gateway.ts, native.ts).
 import { readFileSync } from 'node:fs'
 import { parse as parseYaml } from 'yaml'
 import type { ModelOptions } from '../src/shared.ts'
@@ -7,12 +7,12 @@ import { HERMES_URL, hermesPath } from './config.ts'
 
 const BASE = HERMES_URL
 
-/** Ключ API-сервера читаємо з ~/.hermes/.env щоразу, щоб зміна ключа не вимагала перезапуску. */
+/** The API server key is read from ~/.hermes/.env every time, so changing the key needs no restart. */
 function apiKey(): string {
   if (process.env.HERMES_API_KEY) return process.env.HERMES_API_KEY
   const env = readFileSync(hermesPath('.env'), 'utf8')
   const m = env.match(/^API_SERVER_KEY=["']?([^"'\n]+)/m)
-  if (!m) throw new Error('API_SERVER_KEY не знайдено в ~/.hermes/.env')
+  if (!m) throw new Error('API_SERVER_KEY not found in ~/.hermes/.env')
   return m[1]!
 }
 
@@ -40,7 +40,7 @@ export async function call<T>(method: string, path: string, body?: unknown, head
       signal: AbortSignal.timeout(60_000),
     })
   } catch (err) {
-    throw new HermesError(0, `Hermes недоступний: ${(err as Error).message}`, 'unreachable')
+    throw new HermesError(0, `Hermes is unreachable: ${(err as Error).message}`, 'unreachable')
   }
   const text = await res.text()
   let data: unknown = null
@@ -69,8 +69,8 @@ export async function sessionTitle(sessionId: string): Promise<string | null> {
 }
 
 /**
- * Часовий пояс, у якому Hermes рахує розклад (як hermes_time.get_timezone): HERMES_TIMEZONE, потім timezone
- * з config.yaml, інакше час сервера. null — пояс не задано (тоді в Hermes бувають зсуви на годину після зміни часу).
+ * The timezone Hermes computes schedules in (like hermes_time.get_timezone): HERMES_TIMEZONE, then timezone
+ * from config.yaml, otherwise the server time. null — no zone set (then Hermes can be off by an hour after a DST change).
  */
 export function hermesTimezone(): string | null {
   const env = process.env.HERMES_TIMEZONE?.trim()
@@ -79,7 +79,7 @@ export function hermesTimezone(): string | null {
     const fromEnv = /^HERMES_TIMEZONE=["']?([^"'\n]+)/m.exec(readFileSync(hermesPath('.env'), 'utf8'))?.[1]?.trim()
     if (fromEnv) return fromEnv
   } catch {
-    /* немає .env */
+    /* no .env */
   }
   try {
     const cfg = parseYaml(readFileSync(hermesPath('config.yaml'), 'utf8')) as { timezone?: unknown }
@@ -90,7 +90,7 @@ export function hermesTimezone(): string | null {
   }
 }
 
-/** agent.reasoning_effort з ~/.hermes/config.yaml (за замовчуванням medium). */
+/** agent.reasoning_effort from ~/.hermes/config.yaml (defaults to medium). */
 export function defaultEffort(): string {
   try {
     const cfg = parseYaml(readFileSync(hermesPath('config.yaml'), 'utf8')) as { agent?: { reasoning_effort?: unknown } }

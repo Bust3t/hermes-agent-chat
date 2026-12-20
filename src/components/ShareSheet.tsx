@@ -6,7 +6,7 @@ import { plural, relative } from '../schedule.ts'
 import type { Chat, ShareInfo } from '../shared.ts'
 import { Sheet } from './ui/Sheet.tsx'
 
-/** Поділитися чатом: посилання лише для перегляду, знімок до моменту створення чи оновлення. */
+/** Share a chat: a view-only link, a snapshot as of creation or refresh. */
 export function ShareSheet({ chat, onClose }: { chat: Chat; onClose: () => void }) {
   const [info, setInfo] = useState<ShareInfo | null | undefined>(undefined)
   const [busy, setBusy] = useState('')
@@ -14,7 +14,7 @@ export function ShareSheet({ chat, onClose }: { chat: Chat; onClose: () => void 
   const [copied, setCopied] = useState(false)
   const [confirm, setConfirm] = useState(false)
 
-  /** Людина вже щось змінила: пізня відповідь початкового запиту не має повернути старий стан. */
+  /** The person has already changed something: a late response to the initial request must not bring the old state back. */
   const touched = useRef(false)
   useEffect(() => {
     touched.current = false
@@ -54,9 +54,9 @@ export function ShareSheet({ chat, onClose }: { chat: Chat; onClose: () => void 
   const nativeShare = typeof navigator.share === 'function'
 
   return (
-    <Sheet title={t('Поділитися чатом')} className="share-sheet" onClose={onClose}>
+    <Sheet title={t('Share chat')} className="share-sheet" onClose={onClose}>
         <p className="sheet-lead">
-          {t('Хто має посилання, побачить цей діалог лише для читання: повідомлення, відповіді Hermes і прикріплені файли. Хід роботи Hermes і великі файли, що лежать лише на сервері, не видно.')}
+          {t('Anyone with the link sees this conversation read-only: messages, Hermes replies and attached files. Hermes activity and large files that live only on the server are not visible.')}
         </p>
 
         {info === undefined ? (
@@ -66,7 +66,7 @@ export function ShareSheet({ chat, onClose }: { chat: Chat; onClose: () => void 
         ) : !info ? (
           <button type="button" className="share-create" disabled={!!busy} onClick={() => void create()}>
             {busy === 'create' ? <Loader2 size={18} className="spin" /> : <Link2 size={18} />}
-            {t('Створити посилання')}
+            {t('Create link')}
           </button>
         ) : (
           <>
@@ -74,40 +74,40 @@ export function ShareSheet({ chat, onClose }: { chat: Chat; onClose: () => void 
               <span className="share-link-url">{info.url.replace(/^https:\/\//, '')}</span>
               <button type="button" className="btn btn-primary share-copy" onClick={() => void copy()}>
                 {copied ? <Check size={16} /> : <Copy size={16} />}
-                {copied ? t('Скопійовано') : t('Копіювати')}
+                {copied ? t('Copied') : t('Copy')}
               </button>
             </div>
             <div className="share-actions">
               {nativeShare && (
-                <button type="button" className="btn" onClick={() => void navigator.share({ title: chat.title || t('Чат з Hermes'), url: info.url }).catch(() => {})}>
+                <button type="button" className="btn" onClick={() => void navigator.share({ title: chat.title || t('Chat with Hermes'), url: info.url }).catch(() => {})}>
                   <Share size={16} />
-                  {t('Надіслати')}
+                  {t('Send')}
                 </button>
               )}
               <a className="btn" href={info.url} target="_blank" rel="noreferrer">
                 <ExternalLink size={16} />
-                {t('Відкрити')}
+                {t('Open')}
               </a>
             </div>
             <div className="share-status">
-              {info.count} {plural(info.count, t('повідомлення'), t('повідомлення'), t('повідомлень'))} · {t('оновлено')} {relative(info.updatedAt)}
+              {info.count} {plural(info.count, t('message'), t('message'), t('messages'))} · {t('updated')} {relative(info.updatedAt)}
             </div>
             {info.newer > 0 ? (
               <div className="share-newer">
                 <span>
-                  {t("Після цього в чаті з'явилось ще {n} {form}. За посиланням їх не видно.", { n: info.newer, form: plural(info.newer, t('повідомлення'), t('повідомлення'), t('повідомлень')) })}
+                  {t("Since then {n} more {form} appeared in the chat. They are not visible via the link.", { n: info.newer, form: plural(info.newer, t('message'), t('message'), t('messages')) })}
                 </span>
                 <button type="button" className="btn" disabled={!!busy} onClick={() => void create()}>
                   {busy === 'create' ? <Loader2 size={16} className="spin" /> : <RefreshCw size={16} />}
-                  {t('Оновити')}
+                  {t('Update')}
                 </button>
               </div>
             ) : (
-              <p className="notif-foot">{t("Нові повідомлення не з'являться за посиланням, доки ти його не оновиш.")}</p>
+              <p className="notif-foot">{t("New messages won't show up via the link until you refresh it.")}</p>
             )}
             {confirm ? (
               <div className="share-confirm">
-                <span>{t('Посилання перестане працювати для всіх.')}</span>
+                <span>{t('The link will stop working for everyone.')}</span>
                 <button
                   type="button"
                   className="btn btn-danger-solid"
@@ -120,16 +120,16 @@ export function ShareSheet({ chat, onClose }: { chat: Chat; onClose: () => void 
                     })
                   }
                 >
-                  {t('Видалити')}
+                  {t('Delete')}
                 </button>
-                <button type="button" className="icon-btn round" aria-label={t('Скасувати')} onClick={() => setConfirm(false)}>
+                <button type="button" className="icon-btn round" aria-label={t('Cancel')} onClick={() => setConfirm(false)}>
                   <X size={16} />
                 </button>
               </div>
             ) : (
               <button type="button" className="sec-revoke" onClick={() => setConfirm(true)}>
                 <Trash2 size={16} />
-                {t('Видалити посилання')}
+                {t('Delete link')}
               </button>
             )}
           </>

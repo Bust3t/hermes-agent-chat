@@ -1,21 +1,21 @@
-// HTTP-маршрути gateway Hermes (/api/mcp/…, /api/skills/…, /api/dashboard/…) через міст.
+// Hermes gateway HTTP routes (/api/mcp/…, /api/skills/…, /api/dashboard/…) through the bridge.
 import { gateway } from './gateway.ts'
 import { HttpError } from './http.ts'
 
-/** Виклик маршруту gateway; помилка Hermes стає HttpError з його поясненням. */
+/** Call a gateway route; a Hermes error becomes an HttpError carrying its explanation. */
 export async function api<T>(method: 'GET' | 'POST' | 'PUT' | 'DELETE', path: string, body?: unknown, timeoutMs?: number): Promise<T> {
   const r = await gateway.http<T>(method, path, body, timeoutMs)
   if (r.status < 400) return r.body
   const b = r.body as unknown
   const detail = b && typeof b === 'object' && 'detail' in b ? (b as { detail: unknown }).detail : b
-  const text = typeof detail === 'string' ? detail : Array.isArray(detail) ? 'Hermes не прийняв запит' : `Hermes відповів ${r.status}`
+  const text = typeof detail === 'string' ? detail : Array.isArray(detail) ? 'Hermes did not accept the request' : `Hermes responded ${r.status}`
   throw new HttpError(r.status === 404 || r.status === 409 || r.status === 400 ? r.status : 502, text.slice(0, 300))
 }
 
-/** Один сегмент шляху. */
+/** A single path segment. */
 export const seg = (name: string) => encodeURIComponent(name)
 
-/** Помилка RPC Hermes → HttpError із текстом для людини (і хвостом журналу, якщо Hermes його дав). */
+/** Hermes RPC error → HttpError with human-readable text (and a log tail if Hermes provided one). */
 export function rpcFailure(err: unknown, fallback: string): HttpError {
   const e = err as { message?: string; data?: { log?: unknown } }
   const log = Array.isArray(e.data?.log) ? e.data.log.filter((l): l is string => typeof l === 'string') : []

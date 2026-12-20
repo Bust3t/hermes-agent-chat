@@ -25,7 +25,7 @@ import type {
   StorageInfo,
 } from './shared.ts'
 
-/** Hermes перепідключить сервери зараз чи після відповіді, що зараз іде. */
+/** Whether Hermes reconnects the servers now or after the reply that is currently under way. */
 export type PluginChange = { reload: 'now' | 'after-run' }
 
 const req = <T>(method: string, path: string, body?: unknown) => request<T>(method, path, { body })
@@ -97,12 +97,12 @@ export const api = {
   shares: () => req<ShareListItem[]>('GET', '/api/shares'),
   storage: () => req<StorageInfo>('GET', '/api/storage'),
   clearLinkCache: () => req<StorageInfo>('DELETE', '/api/storage/link-cache'),
-  deleteAllChats: () => req<{ deleted: number }>('POST', '/api/chats/delete-all', { confirm: 'видалити' }),
+  deleteAllChats: () => req<{ deleted: number }>('POST', '/api/chats/delete-all', { confirm: 'delete-all' }),
   share: (chatId: string) => req<{ share: ShareInfo | null }>('GET', `/api/chats/${chatId}/share`),
   createShare: (chatId: string) => req<{ share: ShareInfo }>('POST', `/api/chats/${chatId}/share`),
   deleteShare: (chatId: string) => req<{ share: null }>('DELETE', `/api/chats/${chatId}/share`),
   publicShare: (token: string) => req<SharedChat>('GET', `/api/public/share/${token}`),
-  /** Запис із мікрофона → текст (розпізнає Hermes). */
+  /** Microphone recording → text (Hermes does the recognition). */
   transcribe: (audio: Blob) => request<{ text: string }>('POST', '/api/voice/transcribe', { raw: audio, headers: { 'Content-Type': audio.type || 'audio/webm' } }),
   upload: (file: File) =>
     request<Attachment>('POST', '/api/uploads', {
@@ -118,7 +118,7 @@ export type CommandInfo = { name: string; description: string; hint?: string; sk
 export type JobInput = { name: string; prompt: string; schedule: string; deliver: string; repeat?: number | null }
 
 let filesBase = '/api/uploads'
-/** Сторінка спільного чату: файли беруться через токен посилання, без входу. */
+/** Shared chat page: files are fetched through the link token, without signing in. */
 export function setPublicFiles(token: string) {
   filesBase = `/api/public/share/${token}/file`
 }
@@ -126,7 +126,7 @@ export const isPublicView = () => filesBase !== '/api/uploads'
 export const uploadUrl = (id: string) => `${filesBase}/${id}`
 
 const previews = new Map<string, Promise<LinkPreview>>()
-/** Картка посилання (кеш на сторінку: однакові посилання питаємо раз). */
+/** Link card (cached per page: identical links are asked for once). */
 export function unfurl(url: string): Promise<LinkPreview> {
   let p = previews.get(url)
   if (!p) {

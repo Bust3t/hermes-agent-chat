@@ -1,7 +1,7 @@
-# Скопіюй у config.yaml (не в git). Користувач один.
+# Copy to config.yaml (not in git). Single user.
 username: me
-# Довгий випадковий пароль. Після першого входу додай ключ доступу (Face ID, Touch ID чи YubiKey)
-# у «Налаштування → Обліковий запис → Вхід і безпека» і вимкни вхід за паролем.
-password: "заміни-на-довгий-випадковий-пароль"
-# Аварійний вхід за паролем, якщо загубиш усі ключі:
+# A long random password. After the first sign-in, add a passkey (Face ID, Touch ID or YubiKey)
+# in "Settings → Account → Sign-in and security" and disable password sign-in.
+password: "replace-with-long-random-password"
+# Emergency password sign-in in case you lose all passkeys:
 # allow_password: true

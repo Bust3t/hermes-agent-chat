@@ -49,5 +49,5 @@ with Windows patches committed on top. Full runbook: Hermes skill `hermes-agent-
 - Verify UI changes at `http://127.0.0.1:5190` (origin), not the tunnel — Cloudflare edge caches immutable assets for a year.
 - After `git merge upstream/main`: verify the four local patches survived (`.env` `HERMES_PYTHON` → hermes tools python; `server/gateway.ts` win32 `PYTHONPATH`+`cwd`; `server/bridge.py` `pump_stdin` daemon-thread queue; `.env` `NODE_ENV=production`), then `npm ci && npm run build` and restart.
 - After a Hermes app update: the versioned `HERMES_AGENT_DIR` and tools-python paths in `.env` change — refresh them.
-- `src/i18n`: module-level constants must hold raw Ukrainian keys and wrap with `t()` at render time; `prefs.ts` must not import i18n (circular TDZ crash); `src/api.ts` `confirm: 'видалити'` is a server-protocol token — never translate.
+- `src/i18n`: English is the source language; the Ukrainian overlay (`dict-*.ts`, keyed by the English strings) is applied inside `t()` at render time — module-level constants hold English keys and wrap with `t()`; `prefs.ts` must not import i18n (circular TDZ crash); the `confirm` token shared by `src/api.ts` and `server/routes/chats.ts` is a server-protocol token — change both sides together or not at all.
 - Never print or copy the login password — it lives only in `config.yaml`.

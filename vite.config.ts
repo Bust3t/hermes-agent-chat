@@ -4,8 +4,8 @@ import react from '@vitejs/plugin-react'
 import { type Plugin, defineConfig } from 'vite'
 
 /**
- * Декодери JPEG 2000 і JBIG2 для PDF.js у JS-варіанті: WebAssembly потребував би 'wasm-unsafe-eval' у CSP.
- * PDF.js імпортує їх сам із /pdfjs/ (у dev — прямо з node_modules).
+ * JPEG 2000 and JBIG2 decoders for PDF.js in their JS variant: WebAssembly would require 'wasm-unsafe-eval' in the CSP.
+ * PDF.js imports them itself from /pdfjs/ (in dev — straight from node_modules).
  */
 function pdfjsDecoders(): Plugin {
   const dir = join(import.meta.dirname, 'node_modules', 'pdfjs-dist', 'wasm')

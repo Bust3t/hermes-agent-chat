@@ -30,7 +30,7 @@ const NARROW = '(max-width: 768px)'
 const isNarrow = () => matchMedia(NARROW).matches
 
 const navigate = (id: string | null, replace = false) => navigateTo(chatUrl(id), replace)
-/** Плагіни тягнуть іконки брендів (~60 КБ): вантажимо сторінку окремо, коли її відкривають. */
+/** Plugins pull in brand icons (~60 KB): we load that page separately when it is opened. */
 const PluginsView = lazy(() => import('./components/plugins/PluginsView.tsx').then((m) => ({ default: m.PluginsView })))
 
 const goJobs = (r: JobsRoute | null) => (r ? navigateTo(jobsUrl(r)) : navigate(null))
@@ -40,7 +40,7 @@ export default function App() {
   useLang()
   const [auth, setAuth] = useState<'unknown' | 'out' | 'in'>('unknown')
   const [username, setUsername] = useState('')
-  /** База знань увімкнена на сервері (VAULT_PATH); null — ще не знаємо. */
+  /** The knowledge base is enabled on the server (VAULT_PATH); null — we do not know yet. */
   const [kbEnabled, setKbEnabled] = useState<boolean | null>(null)
   const route = useRoute()
   const currentId = route.kind === 'chat' ? route.id : null
@@ -56,7 +56,7 @@ export default function App() {
   }, [])
 
   const store = useChats(auth === 'in', {
-    // Чат видалили (тут чи в іншій вкладці) або його немає: якщо він відкритий — на новий чат.
+    // The chat was deleted (here or in another tab) or does not exist: if it is open — go to a new chat.
     onGone: (id) => {
       if (routeRef.current.kind === 'chat' && routeRef.current.id === id) navigate(null, true)
     },
@@ -64,13 +64,13 @@ export default function App() {
   })
   const { chats, lists, messages, applyChat, loadChat } = store
 
-  /** Список, у якому буде створено наступний новий чат. */
+  /** The list in which the next new chat will be created. */
   const [newListId, setNewListId] = useState<string | null>(null)
   const [models, setModels] = useState<ModelOptions | null>(null)
   const [commands, setCommands] = useState<CommandInfo[] | null>(null)
   const [newModel, setNewModel] = useState<ModelChoice>(null)
   const [newMode, setNewMode] = useState<ChatMode>('auto')
-  /** Спільні налаштування: режим і модель, з якими стартують нові чати. */
+  /** Shared settings: the mode and model that new chats start with. */
   const defaults = useRef<ChatPrefs | null>(null)
 
   const [sidebar, setSidebar] = useState(() => !isNarrow())
@@ -84,12 +84,12 @@ export default function App() {
     mq.addEventListener('change', change)
     return () => mq.removeEventListener('change', change)
   }, [])
-  // На телефоні панель ховається після переходу на іншу сторінку.
+  // On a phone the sidebar hides after moving to another page.
   useEffect(() => {
     if (isNarrow()) setSidebar(false)
   }, [route])
 
-  // Свайп від лівого краю відкриває меню, свайп уліво — закриває (як у ChatGPT).
+  // A swipe from the left edge opens the menu, a swipe to the left closes it (as in ChatGPT).
   const swipe = useRef<{ x: number; y: number } | null>(null)
   const [dragging, setDragging] = useState(false)
   const [notif, setNotif] = useState(false)
@@ -104,13 +104,13 @@ export default function App() {
   const composer = useRef<ComposerHandle>(null)
 
   const current = chats.find((c) => c.id === currentId) ?? null
-  /** Непрочитане в чатах зі сповіщеннями: число на іконці застосунку й на кнопці меню. */
+  /** Unread in chats with notifications: the number on the app icon and on the menu button. */
   const unreadTotal = chats.reduce((n, c) => n + (c.muted ? 0 : c.unread), 0)
   const list = currentId ? messages[currentId] : undefined
   const runningMsg = list?.findLast((m) => m.role === 'assistant' && ACTIVE.has(m.status)) ?? null
   const asking = runningMsg?.parts.find((p): p is Extract<Part, { type: 'clarify' }> => p.type === 'clarify' && p.state === 'pending') ?? null
 
-  // ---------- Вхід і початкові дані ----------
+  // ---------- Sign-in and initial data ----------
 
   const onLoggedIn = useCallback(() => {
     api.me().then((r) => {
@@ -146,17 +146,17 @@ export default function App() {
     if (auth === 'in' && currentId) void loadChat(currentId)
   }, [auth, currentId, loadChat])
 
-  // Базу знань вимкнено на сервері, а адреса веде в неї (стара закладка): на головну.
+  // The knowledge base is disabled on the server, but the address leads to it (an old bookmark): go to the main page.
   useEffect(() => {
     if (kbEnabled === false && route.kind === 'kb') navigateTo('/', true)
   }, [kbEnabled, route.kind])
 
-  // ---------- Події з відповідей і сповіщень ----------
+  // ---------- Events from replies and notifications ----------
 
   useEffect(() => {
     let vaultName: string | null = null
     const offs = [
-      // Посилання obsidian:// у відповідях Hermes ведуть у базу знань.
+      // obsidian:// links in Hermes replies lead to the knowledge base.
       on('obsidian', (href) => {
         void (async () => {
           try {
@@ -168,16 +168,16 @@ export default function App() {
           }
         })()
       }),
-      // Згадка нотатки у відповіді Hermes (шлях чи [[назва]]), уже знайдена в базі знань.
+      // A mention of a note in a Hermes reply (a path or [[name]]), already found in the knowledge base.
       on('kbnote', (path) => goKb({ kind: 'note', path })),
-      // Задача за розкладом (смужка в чаті, плашка над результатом, чипи) — налаштування поверх чату.
+      // A scheduled task (the strip in the chat, the badge above the result, chips) — settings over the chat.
       on('job', setJobSheet),
       on('navigate', (url) => navigateTo(url)),
     ]
     return () => offs.forEach((off) => off())
   }, [])
 
-  // Клік по сповіщенню у вже відкритому вікні: service worker просить перейти на потрібну сторінку.
+  // A click on a notification in an already open window: the service worker asks to go to the needed page.
   useEffect(() => {
     const sw = navigator.serviceWorker
     if (!sw) return
@@ -188,7 +188,7 @@ export default function App() {
     return () => sw.removeEventListener('message', onMsg)
   }, [])
 
-  // Сервер не шле пуш про чат, який зараз відкритий у видимій вкладці.
+  // The server does not push a chat that is open right now in a visible tab.
   useEffect(() => {
     if (auth !== 'in') return
     const report = () => reportPresence(currentId)
@@ -205,8 +205,8 @@ export default function App() {
     }
   }, [auth, currentId])
 
-  // Чат на екрані — прочитаний: і той, що відкрили, і відповідь, що прийшла, поки на нього дивляться.
-  // На телефоні відкрита панель закриває чат, тож тоді ще не прочитано.
+  // A chat on screen is read: both the one that was opened and a reply that arrived while it is being looked at.
+  // On a phone an open sidebar covers the chat, so then it is not read yet.
   const visible = useVisible()
   const currentUnread = current?.unread ?? 0
   const { markRead } = store
@@ -215,8 +215,8 @@ export default function App() {
     if (currentId && currentUnread && visible && !covered) markRead(currentId)
   }, [currentId, currentUnread, visible, covered, markRead])
 
-  // Бейдж на іконці ставить і пуш, поки застосунок згорнутий: тоді число тут могло не змінитись (відповідь
-  // прочитали деінде чи вже після пуша), тож звіряємо його ще й щоразу, як застосунок відкривають.
+  // The badge on the icon is also set by a push while the app is folded: the number here might not have changed (the reply
+  // was read elsewhere or already after the push), so we compare it also every time the app is opened.
   useEffect(() => {
     if (auth !== 'in' || !('setAppBadge' in navigator)) return
     void (unreadTotal ? navigator.setAppBadge(unreadTotal) : navigator.clearAppBadge()).catch(() => {})
@@ -225,18 +225,18 @@ export default function App() {
   useEffect(() => {
     const page =
       route.kind === 'kb'
-        ? t('База знань · Hermes')
+        ? t('Knowledge Base · Hermes')
         : route.kind === 'jobs'
-          ? t('Розклад · Hermes')
+          ? t('Schedule · Hermes')
           : route.kind === 'plugins'
-            ? t('Плагіни · Hermes')
+            ? t('Plugins · Hermes')
             : current?.title
               ? `${current.title} · Hermes`
               : 'Hermes'
     document.title = unreadTotal ? `(${unreadTotal}) ${page}` : page
   }, [current?.title, route.kind, unreadTotal])
 
-  // ---------- Дії ----------
+  // ---------- Actions ----------
 
   const send = async (text: string, attachments: Attachment[]) => {
     try {
@@ -251,7 +251,7 @@ export default function App() {
         setNewModel(defaults.current?.defaultModel ?? null)
         setNewMode(defaults.current?.defaultMode ?? 'auto')
         setNewListId(null)
-        // Переходимо в новий чат, лише якщо людина ще на сторінці нового чату.
+        // We go to the new chat only if the person is still on the new chat page.
         const now = routeRef.current
         if (now.kind === 'chat' && !now.id) navigate(r.chat.id)
       }
@@ -265,7 +265,7 @@ export default function App() {
   const steer = async (text: string) => {
     if (!runningMsg) return false
     try {
-      // Hermes чекає відповіді на питання: текст із поля — це «свій варіант», а не доповнення задачі.
+      // Hermes is waiting for an answer to a question: text from the field is a "custom answer", not an addition to the task.
       if (asking) await answerClarify(runningMsg, asking, text)
       else if (/^\/btw\s+\S/.test(text)) await api.btw(runningMsg.id, text.replace(/^\/btw\s+/, ''))
       else await api.steer(runningMsg.id, text)
@@ -276,7 +276,7 @@ export default function App() {
     }
   }
 
-  /** Питання «до речі»: Hermes відповідає окремо, задача не переривається. */
+  /** A question "by the way": Hermes answers separately, the task is not interrupted. */
   const btw = async (text: string) => {
     if (!runningMsg) return false
     try {
@@ -295,10 +295,10 @@ export default function App() {
   const setModel = (v: ModelChoice) => (current ? store.patchChat(current.id, { model: v }) : setNewModel(v))
   const setMode = (m: ChatMode) => (current ? store.patchChat(current.id, { mode: m }) : setNewMode(m))
 
-  /** Новий чат одразу з курсором у полі вводу (і відкритою клавіатурою на телефоні, див. keyboard.ts). */
+  /** A new chat right away with the cursor in the input field (and the keyboard open on a phone, see keyboard.ts). */
   const newChat = (listId: string | null = null) => {
     const release = holdKeyboard()
-    // Якщо новий чат уже відкрито, адреса не зміниться, і панель сама не сховається.
+    // If the new chat is already open, the address will not change, and the sidebar will not hide by itself.
     if (isNarrow()) setSidebar(false)
     setNewListId(listId)
     navigate(null)
@@ -308,7 +308,7 @@ export default function App() {
     }, 50)
   }
 
-  // Чати старої версії (до рідного протоколу Hermes) лишаються лише для читання.
+  // Chats of the old version (before Hermes's native protocol) remain read-only.
   const native = !current || Boolean(current.native)
   const enabled = native && !runningMsg
   const actions = useMemo<MessageActions>(
@@ -357,7 +357,7 @@ export default function App() {
       onMode={setMode}
     />
   ) : (
-    <div className="composer-legacy">{t('Цей чат створено старою версією: його можна читати, а продовжити розмову — у новому чаті.')}</div>
+    <div className="composer-legacy">{t('This chat was created with an older version: you can read it, but continue the conversation in a new chat.')}</div>
   )
 
   const newList = !currentId && newListId ? lists.find((l) => l.id === newListId) : undefined
@@ -392,7 +392,7 @@ export default function App() {
             currentId={currentId}
             username={username}
             onSelect={(id) => {
-              // Той самий чат: адреса не зміниться, тож панель ховаємо самі.
+              // The same chat: the address will not change, so we hide the sidebar ourselves.
               if (isNarrow()) setSidebar(false)
               navigate(id)
             }}
@@ -444,7 +444,7 @@ export default function App() {
             openSidebar={() => setSidebar(true)}
             version={store.kbVersion}
             discuss={(note) => {
-              setDraft('new', t('Нотатка «{title}» з бази знань ({path}). ', { title: note.title, path: note.path }))
+              setDraft('new', t('Note "{title}" from the knowledge base ({path}). ', { title: note.title, path: note.path }))
               navigate(null)
             }}
           />
@@ -465,7 +465,7 @@ export default function App() {
               newList && (
                 <div className="welcome-list">
                   <span className="welcome-list-dot" style={{ background: newList.color }} />
-                  {t('Новий чат у списку «{name}»', { name: newList.name })}
+                  {t('New chat in the "{name}" list', { name: newList.name })}
                 </div>
               )
             }
@@ -478,7 +478,7 @@ export default function App() {
             flash={flash}
           />
         )}
-        {dragging && <div className="drop-overlay">{t('Перетягни файли сюди, щоб додати їх до повідомлення')}</div>}
+        {dragging && <div className="drop-overlay">{t('Drag files here to add them to a message')}</div>}
         {error && <div className="toast">{error}</div>}
         {settingsOpen && (
           <Settings
@@ -499,7 +499,7 @@ export default function App() {
             onPrefs={(p) => {
               const prev = defaults.current
               defaults.current = p
-              // Нового чату ще не почато: одразу показуємо нові значення за замовчуванням.
+              // The new chat has not been started yet: we show the new default values at once.
               if (prev?.defaultMode !== p.defaultMode) setNewMode(p.defaultMode)
               if (JSON.stringify(prev?.defaultModel) !== JSON.stringify(p.defaultModel)) setNewModel(p.defaultModel)
             }}

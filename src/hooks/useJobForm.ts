@@ -1,4 +1,4 @@
-// Форма задачі за розкладом: спільна для сторінки задачі й шторки в чаті.
+// The scheduled task form: shared by the task page and the sheet in the chat.
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { api } from '../api.ts'
 import { t } from '../i18n/index.ts'
@@ -21,13 +21,13 @@ const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
 
 type Options = {
   flash: (e: unknown) => void
-  /** Задачу не вдалося завантажити (видалена чи немає зв'язку з Hermes). */
+  /** The task could not be loaded (deleted or no connection to Hermes). */
   onMissing: () => void
 }
 
 /**
- * Задача й форма її редагування. Поки сторінка відкрита, задача сама оновлюється (наступний запуск, стан),
- * а форма — лише якщо людина нічого не змінювала.
+ * The task and its edit form. While the page is open, the task updates by itself (next run, state),
+ * and the form only if the person has not changed anything.
  */
 export function useJobForm(id: string | null, { flash, onMissing }: Options) {
   const [job, setJob] = useState<Job | null>(null)
@@ -92,17 +92,17 @@ export function useJobForm(id: string | null, { flash, onMissing }: Options) {
     }
   }
 
-  // Розклад перевіряємо, лише якщо його змінили: давно виконану одноразову задачу можна перейменувати.
+  // We check the schedule only if it was changed: a long-finished one-off task can be renamed.
   const draftChanged = !job || !same(form.draft, saved.draft)
   const invalid = !form.name.trim()
-    ? t('Дай задачі назву')
+    ? t('Give the job a name')
     : !form.prompt.trim() && !job?.no_agent
-      ? t('Опиши, що зробити')
+      ? t('Describe what to do')
       : draftChanged
         ? draftValid(form.draft)
         : ''
 
-  /** Створити (нова) або зберегти змінене. Повертає задачу після збереження. */
+  /** Create (new) or save the changes. Returns the task after saving. */
   const save = () =>
     run('save', async () => {
       if (invalid) return null
@@ -116,7 +116,7 @@ export function useJobForm(id: string | null, { flash, onMissing }: Options) {
       if (form.repeat !== saved.repeat) patch.repeat = body.repeat
       const updated = await api.updateJob(job.id, patch)
       adopt(updated)
-      show(t('Збережено'), 2000)
+      show(t('Saved'), 2000)
       return updated
     })
 

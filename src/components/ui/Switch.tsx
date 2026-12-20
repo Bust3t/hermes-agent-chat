@@ -1,4 +1,4 @@
-/** Перемикач (як в iOS). У рядку з <label> назву дає сам рядок; окремо — передай label. */
+/** A switch (like in iOS). In a row with a <label> the row itself gives the name; on its own — pass label. */
 export function Switch({ on, busy, disabled, onChange, label }: { on: boolean; busy?: boolean; disabled?: boolean; onChange: (v: boolean) => void; label?: string }) {
   return (
     <button

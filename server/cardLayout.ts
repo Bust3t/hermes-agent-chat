@@ -1,12 +1,12 @@
-// Якою показати картинку картки посилання. Великою вона корисна, лише коли це фото саме цієї сторінки
-// (стаття, новина, відео). Брендова заставка сайту, логотип чи згенерована картка з тим самим заголовком
-// нічого не додають — тоді картинки немає. Обкладинки, постери й квадратні фото товарів не ріжемо
-// під широкий формат, а ставимо мініатюрою збоку.
+// How to display a link card's image. It is useful as a large image only when it is a photo of this page itself
+// (article, news, video). A branded site cover, a logo or a generated card with the same title
+// adds nothing — then there is no image. Covers, posters and square product photos are not cropped
+// to a wide format; we show them as a thumbnail at the side instead.
 
 export type CardLayout = 'large' | 'thumb' | null
 
 export type CardFacts = {
-  /** Адреса сторінки після перенаправлень. */
+  /** Page URL after redirects. */
   url: string
   image?: string
   width?: number
@@ -17,9 +17,9 @@ export type CardFacts = {
   card?: string
 }
 
-/** Слова, з якими картинка одна на весь сайт: logo.png, og-image.png, social-share.jpg… */
+/** Words that mark an image as site-wide: logo.png, og-image.png, social-share.jpg… */
 const GENERIC = /(?:^|[/_.-])(?:logo|favicon|og|og-?image|opengraph|social|share|placeholder)(?=[/_.\-\d]|$)/i
-/** «default» — лише в назві файлу: у CDN він буває й папкою для всіх картинок (/dims4/default/…). */
+/** "default" only inside the file name: on a CDN it can also be a folder holding all images (/dims4/default/…). */
 const GENERIC_FILE = /(?:^|[_.-])default(?=[_.\-\d]|$)/i
 
 function genericPath(path: string): boolean {
@@ -30,7 +30,7 @@ export function isGenericImage(image: string): boolean {
   try {
     const u = new URL(image)
     if (u.hostname === 'opengraph.githubassets.com' || genericPath(decodeURIComponent(u.pathname))) return true
-    // Ресайзер із адресою оригіналу в параметрі (?url=https://…/logo.jpg).
+    // A resizer with the original URL in a parameter (?url=https://…/logo.jpg).
     for (const v of u.searchParams.values()) if (/^https?:\/\//.test(v) && genericPath(new URL(v).pathname)) return true
     return false
   } catch {
@@ -38,7 +38,7 @@ export function isGenericImage(image: string): boolean {
   }
 }
 
-/** Головна сторінка сайту: її картинка — завжди заставка бренду. */
+/** The site's home page: its image is always a brand cover. */
 function isHome(url: string): boolean {
   try {
     const u = new URL(url)
@@ -50,12 +50,12 @@ function isHome(url: string): boolean {
 
 export function cardLayout(f: CardFacts): CardLayout {
   if (!f.image || isGenericImage(f.image) || isHome(f.url)) return null
-  // Розмір важить більше за twitter:card: CMS часто ставлять «summary» усім сторінкам підряд.
+  // Size matters more than twitter:card: CMS setups often set "summary" on every page in a row.
   if (f.width && f.height) return f.width >= 400 && f.height >= 200 && f.width / f.height >= 1.3 ? 'large' : 'thumb'
   return f.card === 'summary_large_image' || /^(article|video)/i.test(f.type ?? '') ? 'large' : 'thumb'
 }
 
-/** Розмір картинки за її початком: PNG, GIF, WebP, JPEG. Не вийшло — null. */
+/** Image size from the start of its bytes: PNG, GIF, WebP, JPEG. If that fails — null. */
 export function imageSize(b: Buffer): { width: number; height: number } | null {
   if (b.length >= 24 && b.readUInt32BE(0) === 0x89504e47) return { width: b.readUInt32BE(16), height: b.readUInt32BE(20) }
   if (b.length >= 10 && b.toString('latin1', 0, 4) === 'GIF8') return { width: b.readUInt16LE(6), height: b.readUInt16LE(8) }
@@ -78,7 +78,7 @@ export function imageSize(b: Buffer): { width: number; height: number } | null {
         i++
         continue
       }
-      // SOF0…SOF15, крім DHT (C4), JPG (C8) і DAC (CC).
+      // SOF0…SOF15, except DHT (C4), JPG (C8) and DAC (CC).
       if (marker >= 0xc0 && marker <= 0xcf && marker !== 0xc4 && marker !== 0xc8 && marker !== 0xcc) {
         return { width: b.readUInt16BE(i + 7), height: b.readUInt16BE(i + 5) }
       }

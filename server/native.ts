@@ -1,5 +1,5 @@
-// Двигун чату на рідному протоколі Hermes gateway: ті самі сесії, що в TUI/Desktop, слеш-команди,
-// перемотування історії (повтор/редагування), відгалуження, автоматизації (/goal, /loop, /heartbeat).
+// The chat engine on the native Hermes gateway protocol: the same sessions as in TUI/Desktop, slash commands,
+// history rewind (retry/edit), branching, automations (/goal, /loop, /heartbeat).
 import { randomUUID } from 'node:crypto'
 import { copyFile, mkdir } from 'node:fs/promises'
 import { extname, join } from 'node:path'
@@ -46,13 +46,13 @@ const IMAGE_MIMES = new Set(['image/gif', 'image/jpeg', 'image/png', 'image/webp
 type ChatChanged = (chatId: string) => void
 let chatChanged: ChatChanged = () => {}
 
-/** Покоління виконання кожного живого повідомлення: потрібне для зупинки, доповнення й відповідей. */
+/** Execution generation of each live message: needed for stopping, following up and replies. */
 const generations = new Map<string, number>()
-/** Повідомлення, що вже надіслане, але gateway ще не повернув admission_id (події можуть випередити відповідь). */
+/** Messages already sent but whose admission_id the gateway has not returned yet (events can outrun the response). */
 const awaiting = new Map<string, string>()
 /**
- * Події з невідомим admission_id, що прийшли, поки чекаємо квитанцію. Gateway не каже, чий це хід, аж до кінця,
- * а в цей момент може стартувати й хід /loop чи /heartbeat. Тож розбираємо їх, лише коли квитанція прийде.
+ * Events with an unknown admission_id that arrived while we wait for the receipt. The gateway does not say whose turn it is until the very end,
+ * and at that moment a /loop or /heartbeat turn can start as well. So we process them only once the receipt arrives.
  */
 const early = new Map<string, GatewayEvent[]>()
 
@@ -65,14 +65,14 @@ export class NativeError extends Error {
 }
 
 const REASONS: Record<string, string> = {
-  session_busy: 'Hermes зараз зайнятий цією розмовою',
-  unsupported_command: 'Ця команда не працює в такій сесії',
-  permission_denied: 'Hermes не дозволив цю дію',
-  revision_conflict: 'Розмова змінилась, спробуй ще раз',
-  stale_generation: 'Розмова змінилась, спробуй ще раз',
-  invalid_params: 'Hermes не прийняв запит',
-  unavailable: 'Hermes gateway недоступний',
-  timeout: 'Hermes не відповів вчасно',
+  session_busy: 'Hermes is occupied with this conversation right now',
+  unsupported_command: 'This command does not work in this kind of session',
+  permission_denied: 'Hermes did not allow this action',
+  revision_conflict: 'The conversation changed, try again',
+  stale_generation: 'The conversation changed, try again',
+  invalid_params: 'Hermes did not accept the request',
+  unavailable: 'Hermes gateway is unavailable',
+  timeout: 'Hermes did not respond in time',
 }
 
 function wrap(err: unknown): NativeError {
@@ -84,9 +84,9 @@ function wrap(err: unknown): NativeError {
   return new NativeError(500, (err as Error).message)
 }
 
-// ---------- Сесії ----------
+// ---------- Sessions ----------
 
-/** Сесія Hermes для чату: створюємо при першому повідомленні, далі лише підписуємось. */
+/** The Hermes session for a chat: created on the first message, after that we only subscribe. */
 async function ensureSession(chat: ChatRow): Promise<string> {
   if (chat.sessionId) {
     await gateway.attach(chat.sessionId)
@@ -109,7 +109,7 @@ async function snapshot(sessionId: string): Promise<Snapshot> {
   return (await gateway.attach(sessionId, true)) as unknown as Snapshot
 }
 
-/** Зміна сесії з ревізійним захистом. Якщо сесія щойно змінилась або зайнята, пробуємо ще раз. */
+/** Session mutation with revision protection. If the session just changed or is busy, we try again. */
 async function mutate(sessionId: string, operation: string, payload: Record<string, unknown>) {
   for (let attempt = 0; ; attempt++) {
     const s = await snapshot(sessionId)
@@ -130,7 +130,7 @@ async function mutate(sessionId: string, operation: string, payload: Record<stri
   }
 }
 
-// ---------- Надсилання ----------
+// ---------- Sending ----------
 
 function blankMessage(chatId: string, role: Message['role'], createdAt: number): MessageRow {
   return {
@@ -151,19 +151,19 @@ function blankMessage(chatId: string, role: Message['role'], createdAt: number):
   }
 }
 
-/** Текст для моделі: інструкція чату + повідомлення + шляхи до прикріплених файлів. В історії лишається лише сам текст. */
+/** Text for the model: chat instructions + message + paths of attached files. Only the text itself stays in history. */
 function apiText(text: string, attachments: Attachment[], context = ''): string {
   const lines = attachments
     .map((a) => getUpload(a.id))
     .filter((u) => u != null)
-    .map((u) => `- ${u.path} (${u.name}, ${u.mime}, ${Math.max(1, Math.round(u.size / 1024))} КБ)`)
+    .map((u) => `- ${u.path} (${u.name}, ${u.mime}, ${Math.max(1, Math.round(u.size / 1024))} KB)`)
   const files = lines.length
-    ? `\n\n[Прикріплені файли. Вони збережені на цьому комп'ютері, відкривай їх своїми інструментами за потреби:]\n${lines.join('\n')}`
+    ? `\n\n[Attached files. They are stored on this computer; open them with your own tools as needed:]\n${lines.join('\n')}`
     : ''
-  return `[${chatInstructions()}]\n\n${context ? `${context}\n\n[Повідомлення користувача:]\n` : ''}${text || 'Подивись прикріплені файли.'}${files}`
+  return `[${chatInstructions()}]\n\n${context ? `${context}\n\n[User message:]\n` : ''}${text || 'Look at the attached files.'}${files}`
 }
 
-/** Картинки Hermes бачить напряму, але бере їх лише зі своєї теки кешу. Копії асинхронні, як і в media.ts. */
+/** Hermes sees images directly, but only takes them from its own cache directory. The copies are asynchronous, as in media.ts. */
 async function stageImages(attachments: Attachment[]) {
   const staged: { path: string; mime: string }[] = []
   for (const a of attachments) {
@@ -177,22 +177,22 @@ async function stageImages(attachments: Attachment[]) {
   return staged
 }
 
-/** Зусилля, яке зараз стоїть у кожній сесії (щоб не міняти його без потреби). */
+/** The reasoning effort currently set on each session (so we do not change it needlessly). */
 const appliedEffort = new Map<string, string>()
 
-/** Зусилля чату → політика сесії Hermes (session.mutate reasoning). «Авто» повертає значення з налаштувань. */
+/** Chat effort → Hermes session policy (session.mutate reasoning). "Auto" returns the value from settings. */
 async function applyEffort(sessionId: string, effort: string | undefined) {
   const want = effort || defaultEffort()
   if (appliedEffort.get(sessionId) === want) return
   if (!appliedEffort.has(sessionId) && !effort) {
-    appliedEffort.set(sessionId, want) // нова сесія й так створена з налаштуваннями Hermes
+    appliedEffort.set(sessionId, want) // a new session is created with the Hermes settings anyway
     return
   }
   try {
     await mutate(sessionId, 'reasoning', { effort: want })
     appliedEffort.set(sessionId, want)
   } catch (err) {
-    console.warn(`[native] не вдалося задати зусилля ${want}: ${(err as Error).message}`)
+    console.warn(`[native] could not set effort ${want}: ${(err as Error).message}`)
   }
 }
 
@@ -222,13 +222,13 @@ function bind(assistant: MessageRow, user: MessageRow | null, admissionId: strin
   }
   if (user && !user.runId) {
     user.runId = admissionId
-    // Запуск користувача й рядок у Hermes мають один id: так знаходимо, що перемотувати.
+    // The user run and the row in Hermes share one id: that is how we find what to rewind.
     saveMessage(user)
   }
   settle(assistant.chatId, assistant.id)
 }
 
-/** Квитанцію отримано (або відправка впала): більше не чекаємо й розбираємо події, що прийшли раніше. */
+/** The receipt arrived (or the send failed): we stop waiting and process the events that came earlier. */
 function settle(chatId: string, assistantId: string) {
   if (awaiting.get(chatId) !== assistantId) return
   awaiting.delete(chatId)
@@ -239,7 +239,7 @@ function settle(chatId: string, assistantId: string) {
 
 export type SendResult = { user: MessageRow; assistant: MessageRow }
 
-/** Звичайне повідомлення в рідну сесію. */
+/** A normal message into a native session. */
 export async function nativeSend(chat: ChatRow, text: string, attachments: Attachment[]): Promise<SendResult> {
   const now = Date.now()
   const user = { ...blankMessage(chat.id, 'user', now), text, attachments }
@@ -258,7 +258,7 @@ export async function nativeSend(chat: ChatRow, text: string, attachments: Attac
   return { user, assistant }
 }
 
-/** Слеш-команда: або одразу відповідь (/status), або Hermes повертає текст, який треба надіслати (/goal, /plan, навички). */
+/** A slash command: either an immediate reply (/status), or Hermes returns text that has to be sent (/goal, /plan, skills). */
 export async function nativeCommand(chat: ChatRow, command: string, display?: string): Promise<SendResult> {
   const now = Date.now()
   const user = { ...blankMessage(chat.id, 'user', now), text: display ?? command }
@@ -279,7 +279,7 @@ export async function nativeCommand(chat: ChatRow, command: string, display?: st
       flush(l, true)
       await submit(getChat(chat.id)!, assistant, user, r.message)
     } else {
-      finish(l, 'done', { text: str(r.output) || 'Готово.' })
+      finish(l, 'done', { text: str(r.output) || 'Done.' })
     }
   } catch (err) {
     if (getLive(assistant.id)) finish(l, 'error', { error: wrap(err).message })
@@ -288,16 +288,16 @@ export async function nativeCommand(chat: ChatRow, command: string, display?: st
   return { user, assistant }
 }
 
-/** Повтор або редагування: перемотуємо історію Hermes до цього повідомлення й надсилаємо знову. */
+/** Retry or edit: rewind Hermes history to this message and send again. */
 export async function nativeRewind(chat: ChatRow, userMessageId: string, newText?: string): Promise<SendResult> {
-  if (chat.running) throw new NativeError(409, 'Спершу зупини поточну задачу')
+  if (chat.running) throw new NativeError(409, 'Stop the current task first')
   const msgs = listMessages(chat.id)
   const user = msgs.find((m) => m.id === userMessageId && m.role === 'user')
-  if (!user?.runId) throw new NativeError(400, 'Це повідомлення не можна повторити')
+  if (!user?.runId) throw new NativeError(400, 'This message cannot be retried')
   try {
     const snap = await snapshot(chat.sessionId)
     const row = snap.messages?.find((r) => r.role === 'user' && r.message_id === user.runId)
-    if (!row?.row_id) throw new NativeError(400, 'Hermes уже не має цього повідомлення в історії')
+    if (!row?.row_id) throw new NativeError(400, 'Hermes no longer has this message in its history')
     await gateway.rpc('session.mutate', {
       session_id: chat.sessionId,
       request_id: randomUUID(),
@@ -312,15 +312,15 @@ export async function nativeRewind(chat: ChatRow, userMessageId: string, newText
   deleteMessagesFrom(chat.id, user.createdAt)
   const text = newText?.trim() || user.text
   const fresh = getChat(chat.id)!
-  // Повтор ходу, що почався з команди (/goal, /plan…), знову йде як команда.
+  // Retrying a turn that started with a command (/goal, /plan…) goes as a command again.
   return text.startsWith('/') && !user.attachments.length ? nativeCommand(fresh, text) : nativeSend(fresh, text, user.attachments)
 }
 
-/** Нова гілка розмови до цієї відповіді включно. Повертає id нового чату. */
+/** A new branch of the conversation up to and including this reply. Returns the id of the new chat. */
 export async function nativeBranch(chat: ChatRow, assistantMessageId: string): Promise<string> {
   const msgs = listMessages(chat.id)
   const idx = msgs.findIndex((m) => m.id === assistantMessageId)
-  if (idx < 0) throw new NativeError(404, 'Повідомлення не знайдено')
+  if (idx < 0) throw new NativeError(404, 'Message not found')
   const keep = msgs.slice(0, idx + 1)
   const lastUser = [...keep].reverse().find((m) => m.role === 'user' && m.runId)
   try {
@@ -335,10 +335,10 @@ export async function nativeBranch(chat: ChatRow, assistantMessageId: string): P
         through = rows[end - 1]?.row_id
       }
     }
-    const title = `${chat.title || 'Розмова'} · гілка`
+    const title = `${chat.title || 'Conversation'} · branch`
     const r = await mutate(chat.sessionId, 'branch', { title, ...(through ? { through_message_id: through } : {}) })
     const child = str(r.branched_session_id)
-    if (!child) throw new NativeError(500, 'Hermes не створив гілку')
+    if (!child) throw new NativeError(500, 'Hermes did not create a branch')
     const id = newId()
     createChat(id, child, chat.model, 'native')
     updateChat(id, { title, titleSource: 'user' })
@@ -352,7 +352,7 @@ export async function nativeBranch(chat: ChatRow, assistantMessageId: string): P
   }
 }
 
-/** Чат перемкнули на «Дозволяти все»: відповідаємо на запити, які вже чекають. */
+/** The chat was switched to "Allow all": we answer the requests that are already waiting. */
 export function approvePending(chat: ChatRow) {
   for (const l of liveMessages()) {
     if (l.msg.chatId !== chat.id) continue
@@ -372,7 +372,7 @@ export function approvePending(chat: ChatRow) {
   }
 }
 
-/** Службова команда без повідомлень у чаті (кнопки панелі мети): /goal pause|resume|clear тощо. */
+/** A service command with no messages in the chat (goal panel buttons): /goal pause|resume|clear etc. */
 export async function nativeControl(chat: ChatRow, command: string): Promise<string> {
   try {
     const sessionId = await ensureSession(chat)
@@ -390,16 +390,16 @@ export async function nativeRename(chat: ChatRow, title: string) {
 
 export async function nativeDelete(chat: ChatRow) {
   if (!chat.sessionId) return
-  await mutate(chat.sessionId, 'delete', {}).catch((err) => console.warn(`[native] видалення сесії: ${(err as Error).message}`))
+  await mutate(chat.sessionId, 'delete', {}).catch((err) => console.warn(`[native] session deletion: ${(err as Error).message}`))
 }
 
-// ---------- Керування запуском ----------
+// ---------- Run control ----------
 
 function liveFor(messageId: string): { l: Live; chat: ChatRow; gen: number | undefined } {
   const l = getLive(messageId)
-  if (!l) throw new NativeError(409, 'Задача вже завершена')
+  if (!l) throw new NativeError(409, 'The task has already finished')
   const chat = getChat(l.msg.chatId)
-  if (!chat) throw new NativeError(404, 'Чат не знайдено')
+  if (!chat) throw new NativeError(404, 'Chat not found')
   return { l, chat, gen: generations.get(messageId) }
 }
 
@@ -423,10 +423,10 @@ export async function nativeSteer(messageId: string, text: string) {
   flush(l, true)
 }
 
-/** Відповіді «до речі», що прийшли раніше, ніж ми записали саме питання. */
+/** "By the way" replies that arrived before we stored the question itself. */
 const btwEarly = new Map<string, string>()
 
-/** Питання «до речі»: Hermes відповідає зі знімка розмови окремим агентом, задача триває. */
+/** A "by the way" question: Hermes answers from a snapshot of the conversation with a separate agent, the task keeps running. */
 export async function nativeBtw(messageId: string, text: string) {
   const { l, chat } = liveFor(messageId)
   let taskId: string
@@ -456,7 +456,7 @@ function btwDone(chat: ChatRow, p: Record<string, unknown>) {
   const taskId = str(p.task_id)
   if (!taskId) return
   const text = str(p.text)
-  // Задача могла вже закінчитись: тоді повідомлення лише в базі.
+  // The task may already have finished: then the message exists only in the database.
   const candidates = [...liveMessages().filter((l) => l.msg.chatId === chat.id).map((l) => l.msg), ...listMessages(chat.id).reverse()]
   for (const m of candidates) {
     const part = findPart(m.parts, 'btw', (b) => b.taskId === taskId)
@@ -492,7 +492,7 @@ export async function nativeAnswer(messageId: string, kind: 'approval' | 'clarif
   flush(l, true)
 }
 
-// ---------- Події ----------
+// ---------- Events ----------
 
 const OPENERS = new Set(['message.start', 'agent.step', 'message.delta', 'thinking.delta', 'tool.start', 'message.interim', 'message.complete'])
 
@@ -500,7 +500,7 @@ function liveForEvent(chat: ChatRow, e: GatewayEvent): Live | null {
   const adm = e.admission_id
   if (!adm) return null
   for (const l of liveMessages()) if (l.msg.chatId === chat.id && l.msg.runId === adm) return l
-  // Чекаємо квитанцію на нашу відправку: чий це хід, стане ясно з неї (див. early).
+  // We wait for the receipt for our send: whose turn it is becomes clear from it (see early).
   if (awaiting.has(chat.id)) {
     const held = early.get(chat.id) ?? []
     if (held.length < 2000) held.push(e)
@@ -508,9 +508,9 @@ function liveForEvent(chat: ChatRow, e: GatewayEvent): Live | null {
     return null
   }
   if (!OPENERS.has(e.type)) return null
-  // Пізня подія вже завершеного ходу — не створюємо дубль.
+  // A late event of an already finished turn — we do not create a duplicate.
   if (listMessages(chat.id).some((m) => m.runId === adm)) return null
-  // Хід, який Hermes почав сам: продовження /goal, /loop, /heartbeat, завершення фонової задачі.
+  // A turn Hermes started itself: a continuation of /goal, /loop, /heartbeat, a background task finishing.
   const msg = { ...blankMessage(chat.id, 'assistant', Date.now()), runId: adm, status: 'running' as const }
   insertMessage(msg)
   updateChat(chat.id, { touch: true })
@@ -545,7 +545,7 @@ function apply(l: Live, e: GatewayEvent) {
       return flush(l)
     }
     case 'thinking.delta':
-      // Це анімація TUI («(⊙_⊙) processing...»), а не міркування моделі. Показуємо лише статус «Працює».
+      // This is the TUI animation ("(⊙_⊙) processing..."), not model reasoning. We show only the "Working" status.
       return
     case 'message.interim': {
       if (p.already_streamed) return
@@ -592,7 +592,7 @@ function apply(l: Live, e: GatewayEvent) {
       }
       parts.push(a)
       if (autoApprove(m.chatId)) {
-        // Лише на цю команду: якщо потім перемкнути режим на «Питати», Hermes знову питатиме.
+        // For this command only: if the mode is later switched to "Ask", Hermes will ask again.
         const choice = 'once'
         a.state = 'answered'
         a.choice = choice
@@ -601,7 +601,7 @@ function apply(l: Live, e: GatewayEvent) {
         gateway
           .rpc('approval.respond', { session_id: chat.sessionId, execution_generation: a.generation, prompt_id: a.promptId, choice })
           .catch((err: Error) => {
-            console.warn(`[native] автодозвіл не пройшов: ${err.message}`)
+            console.warn(`[native] auto-approval failed: ${err.message}`)
             a.state = 'pending'
             a.auto = false
             a.choice = undefined
@@ -662,7 +662,7 @@ function apply(l: Live, e: GatewayEvent) {
       const outcome = str(p.outcome || p.status)
       generations.delete(m.id)
       if (/interrupt|cancel/.test(outcome)) return finish(l, 'cancelled', { text })
-      if (/fail|error/.test(outcome)) return finish(l, 'error', { text, error: str(p.error) || 'Hermes завершив задачу з помилкою.' })
+      if (/fail|error/.test(outcome)) return finish(l, 'error', { text, error: str(p.error) || 'Hermes ended the task with an error.' })
       return finish(l, 'done', { text: text || streamed(m) })
     }
   }
@@ -676,7 +676,7 @@ function streamed(m: MessageRow) {
 }
 
 let cronChanged: () => void = () => {}
-/** Hermes змінив задачі за розкладом (jobs.json): перерахувати, які чати мають задачі. */
+/** Hermes changed the scheduled jobs (jobs.json): recompute which chats have jobs. */
 export function onCronChanged(fn: () => void) {
   cronChanged = fn
 }
@@ -698,11 +698,11 @@ function onEvent(e: GatewayEvent) {
 }
 
 function onRequest(r: ServerRequest) {
-  // Дозволи й уточнення в локальних сесіях приходять подіями; інші запити (sudo, секрети) чат не обробляє.
+  // Permissions and clarifications in local sessions arrive as events; the chat does not handle other requests (sudo, secrets).
   gateway.respond(r.id, null, { code: -32601, message: 'not supported by web chat' })
 }
 
-/** Після (пере)підключення: підписуємось на сесії з незавершеними задачами й звіряємо їхній стан. */
+/** After (re)connecting: we subscribe to sessions with unfinished tasks and reconcile their state. */
 async function onConnected() {
   const sessions = new Set<string>()
   for (const l of liveMessages()) {
@@ -714,24 +714,24 @@ async function onConnected() {
       const snap = (await gateway.attach(sid, true)) as unknown as Snapshot & { pending?: { admission_id?: string }[] }
       if (snap.running) continue
       const queued = new Set((snap.pending ?? []).map((x) => x.admission_id))
-      // Задача завершилась, поки нас не було: беремо фінальну відповідь з історії Hermes.
+      // The task finished while we were away: we take the final reply from Hermes history.
       const chat = getChatBySession(sid)!
-      // Лише ходи, які gateway уже прийняв і не тримає в черзі; щойно надіслані ще не мають runId.
+      // Only turns the gateway has already accepted and is not holding in the queue; ones just sent have no runId yet.
       for (const l of liveMessages().filter((x) => x.msg.chatId === chat.id && x.msg.runId && !queued.has(x.msg.runId))) {
         const rows = snap.messages ?? []
         const start = rows.findIndex((r) => r.role === 'user' && r.message_id === l.msg.runId)
         const after = start >= 0 ? rows.slice(start + 1) : []
         const answer = [...after].reverse().find((r) => r.role === 'assistant' && typeof r.content === 'string' && r.content.trim())
         if (answer) finish(l, 'done', { text: str(answer.content) })
-        else finish(l, 'interrupted', { text: streamed(l.msg), error: 'Зв’язок із Hermes обірвався, результат невідомий.' })
+        else finish(l, 'interrupted', { text: streamed(l.msg), error: 'The connection to Hermes was lost, the result is unknown.' })
       }
     } catch (err) {
-      console.warn(`[native] не вдалося відновити ${sid}: ${(err as Error).message}`)
+      console.warn(`[native] could not restore ${sid}: ${(err as Error).message}`)
     }
   }
 }
 
-/** Чат видалено: забути його незавершені ходи, щоб вони не тримали сервер «зайнятим». */
+/** The chat was deleted: forget its unfinished turns so they do not keep the server "busy". */
 export function forgetChat(chatId: string) {
   for (const id of dropLive(chatId)) generations.delete(id)
   awaiting.delete(chatId)
@@ -741,13 +741,13 @@ export function forgetChat(chatId: string) {
 export function initNative(onChat: ChatChanged) {
   chatChanged = onChat
   gateway.on({ event: onEvent, request: onRequest, connected: () => void onConnected() })
-  // Незавершені задачі рідних чатів після перезапуску сервера: реєструємо, міст підпишеться й звірить стан.
+  // Unfinished tasks of native chats after a server restart: we register them, the bridge subscribes and reconciles the state.
   let pending = false
   for (const m of activeMessages()) {
     const chat = getChat(m.chatId)
     if (chat?.engine !== 'native') {
-      // Чат старої версії: його хід уже ніхто не доведе до кінця.
-      saveMessage({ ...m, status: 'interrupted', error: 'Задачу перервано оновленням чату.', finishedAt: Date.now() })
+      // A chat from an older version: nobody will finish its turn anymore.
+      saveMessage({ ...m, status: 'interrupted', error: 'The task was interrupted by a chat update.', finishedAt: Date.now() })
       continue
     }
     openLive(m)
@@ -757,36 +757,36 @@ export function initNative(onChat: ChatChanged) {
 }
 
 
-// ---------- Каталог команд ----------
+// ---------- Command catalog ----------
 
-/** Команди, що працюють у веб-чаті, з поясненням українською. Порядок = порядок у меню. */
+/** Commands that work in the web chat, with their descriptions. Order = order in the menu. */
 const COMMANDS: [string, string, string?][] = [
-  ['goal', 'Поставити мету: Hermes працює сам, доки не досягне', '<мета>'],
-  ['subgoal', 'Додати критерій до поточної мети', '<критерій>'],
-  ['plan', 'Скласти план без виконання', '<задача>'],
-  ['review', 'Незалежна перевірка щойно зробленого'],
-  ['moa', 'Запитати кілька моделей разом і звести відповідь', '<питання>'],
-  ['loop', 'Повторювати запит у цьому чаті за інтервалом', '<інтервал> <запит>'],
-  ['heartbeat', 'Повертатися до чату, коли він простоює', '<інтервал> <запит>'],
-  ['learn', 'Навчитися нової навички з опису, сайту чи цієї розмови', '<що>'],
-  ['refine', 'Зберегти уроки цієї розмови в пам’ять і навички'],
-  ['blueprint', 'Налаштувати автоматизацію з шаблону'],
-  ['status', 'Стан сесії: модель, контекст, токени'],
-  ['usage', 'Використання токенів і ліміти'],
-  ['context', 'Наскільки заповнений контекст'],
-  ['memory', 'Пам’ять: записи на погодження'],
-  ['skills', 'Встановлені навички'],
-  ['personality', 'Особистість Hermes', '<назва>'],
-  ['reasoning', 'Глибина міркувань', '<low|medium|high>'],
-  ['fast', 'Швидкий режим моделі', '<on|off>'],
-  ['insights', 'Аналітика використання'],
-  ['suggestions', 'Запропоновані автоматизації'],
-  ['diff', 'Зміни git у робочій папці'],
-  ['title', 'Перейменувати сесію', '<назва>'],
-  ['help', 'Довідка по командах'],
+  ['goal', 'Set a goal: Hermes works on its own until it gets there', '<goal>'],
+  ['subgoal', 'Add a criterion to the current goal', '<criterion>'],
+  ['plan', 'Draft a plan without executing it', '<task>'],
+  ['review', 'Independent review of what was just done'],
+  ['moa', 'Ask several models at once and merge the answer', '<question>'],
+  ['loop', 'Repeat the request in this chat at an interval', '<interval> <request>'],
+  ['heartbeat', 'Come back to the chat while it is idle', '<interval> <request>'],
+  ['learn', 'Learn a new skill from a description, a website or this conversation', '<what>'],
+  ['refine', 'Save the lessons of this conversation into memory and skills'],
+  ['blueprint', 'Set up an automation from a template'],
+  ['status', 'Session state: model, context, tokens'],
+  ['usage', 'Token usage and limits'],
+  ['context', 'How full the context is'],
+  ['memory', 'Memory: entries awaiting approval'],
+  ['skills', 'Installed skills'],
+  ['personality', 'Hermes personality', '<name>'],
+  ['reasoning', 'Reasoning depth', '<low|medium|high>'],
+  ['fast', 'Model fast mode', '<on|off>'],
+  ['insights', 'Usage analytics'],
+  ['suggestions', 'Suggested automations'],
+  ['diff', 'Git changes in the working folder'],
+  ['title', 'Rename the session', '<name>'],
+  ['help', 'Help on commands'],
 ]
 
-/** Вбудовані команди Hermes, які в чаті не працюють або мають свою кнопку. Решта невідомих — навички. */
+/** Built-in Hermes commands that do not work in the chat or already have their own button. Any other unknown ones are skills. */
 const CORE = new Set(
   ('start new topic clear redraw history save retry prompt undo handoff branch worktree compress rollback snapshot export import stop pause ' +
     'approve deny bg btw agents journey queue steer status egress context whoami profile sethome resume sessions config model codex-runtime ' +

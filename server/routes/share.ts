@@ -1,4 +1,4 @@
-// Спільний доступ лише для перегляду: посилання /s/<токен>, знімок розмови без ходу роботи Hermes.
+// Read-only sharing: /s/<token> links, a snapshot of the conversation without Hermes' run details.
 import { randomBytes } from 'node:crypto'
 import { existsSync } from 'node:fs'
 import { answerUrls, findUrls } from '../../src/links.ts'
@@ -12,7 +12,7 @@ import { serveFile } from './files.ts'
 const ACTIVE = new Set(['queued', 'running', 'stopping'])
 const NOINDEX = { 'X-Robots-Tag': 'noindex, nofollow' }
 
-/** Повідомлення, що потрапляють у посилання: до моменту `upto`, завершені й не порожні. */
+/** Messages that go into the link: up to `upto`, finished and non-empty. */
 function sharedMessages(share: ShareRow) {
   return listMessages(share.chatId).filter((m) => m.createdAt <= share.upto && !ACTIVE.has(m.status) && (m.text.trim() || m.attachments.length))
 }
@@ -23,7 +23,7 @@ function shareInfo(share: ShareRow): ShareInfo {
   return { ...share, url: `${PUBLIC_URL}/s/${share.token}`, count, newer: all.length - count }
 }
 
-/** Посилання, для яких повідомлення показує картки: у питаннях — до трьох, у відповідях — відео й джерела. */
+/** Links for which a message shows cards: up to three in questions, video and sources in answers. */
 function linkTargets(m: { role: string; text: string }): string[] {
   if (m.role === 'user') return findUrls(m.text.replace(/^(>.*\n?)+/, ''))
   const a = answerUrls(m.text)
@@ -31,8 +31,8 @@ function linkTargets(m: { role: string; text: string }): string[] {
 }
 
 /**
- * Знімок для глядача: лише текст і вкладення. Хід роботи Hermes (команди, шляхи, результати інструментів)
- * не показуємо, а великі файли, що лежать на сервері без копії, лишаються тільки назвою.
+ * Snapshot for the viewer: text and attachments only. Hermes' run details (commands, paths, tool results)
+ * are not shown, and large files that sit on the server without a copy remain a name only.
  */
 function sharedChat(share: ShareRow): SharedChat | null {
   const chat = getChat(share.chatId)
@@ -49,46 +49,46 @@ function sharedChat(share: ShareRow): SharedChat | null {
       model: m.model,
     }
   })
-  return { title: chat.title || 'Чат з Hermes', sharedAt: share.updatedAt, messages, previews }
+  return { title: chat.title || 'Chat with Hermes', sharedAt: share.updatedAt, messages, previews }
 }
 
-/** Мета-теги сторінки /s/<токен>: назва для прев'ю в месенджерах і заборона індексації. */
+/** Meta tags of the /s/<token> page: a title for messenger previews and a no-index directive. */
 export function sharePageMeta(token: string): string {
   const s = getShare(token)
-  const title = s ? getChat(s.chatId)?.title || 'Чат з Hermes' : 'Посилання недійсне'
+  const title = s ? getChat(s.chatId)?.title || 'Chat with Hermes' : 'Invalid link'
   return (
     `<title>${escHtml(title)} · Hermes</title>` +
     `<meta property="og:title" content="${escHtml(title)}" />` +
-    `<meta property="og:description" content="Діалог з Hermes · лише перегляд" />` +
+    `<meta property="og:description" content="Dialogue with Hermes · view only" />` +
     `<meta property="og:site_name" content="Hermes" />` +
     `<meta name="robots" content="noindex, nofollow" />`
   )
 }
 
-/** Публічні маршрути: працюють без входу. */
+/** Public routes: work without signing in. */
 export function publicShareRoutes({ req, res, url, path, method }: Ctx): boolean {
   const m = /^\/api\/public\/share\/([\w-]{20,})(?:\/file\/([\w-]+))?$/.exec(path)
   if (!m || (method !== 'GET' && method !== 'HEAD')) return false
   const share = getShare(m[1]!)
-  if (!share) return send(res, 404, { error: 'Посилання недійсне або власник його видалив' }, NOINDEX)
+  if (!share) return send(res, 404, { error: 'The link is invalid or the owner deleted it' }, NOINDEX)
   if (!m[2]) {
     const data = sharedChat(share)
-    return data ? send(res, 200, data, NOINDEX) : send(res, 404, { error: 'Чат видалено' }, NOINDEX)
+    return data ? send(res, 200, data, NOINDEX) : send(res, 404, { error: 'Chat deleted' }, NOINDEX)
   }
-  // Файл віддаємо, лише якщо він прикріплений до повідомлення з посилання і скопійований у чат.
+  // A file is served only if it is attached to a message in the link and was copied into the chat.
   const fileId = m[2]
   const allowed = sharedMessages(share).some((x) => x.attachments.some((a) => a.id === fileId && !a.ref))
   const u = allowed ? getUpload(fileId) : null
-  if (!u || !existsSync(u.path)) return send(res, 404, { error: 'Файл недоступний' }, NOINDEX)
+  if (!u || !existsSync(u.path)) return send(res, 404, { error: 'File unavailable' }, NOINDEX)
   return serveFile(req, res, u, url.searchParams.has('download'))
 }
 
-/** Керування посиланнями власником. */
+/** The owner's link management. */
 export function shareRoutes({ res, path, method }: Ctx): boolean {
   if (path === '/api/shares' && method === 'GET') {
     const list: ShareListItem[] = listShares().map((x) => ({
       chatId: x.chatId,
-      title: getChat(x.chatId)?.title || 'Без назви',
+      title: getChat(x.chatId)?.title || 'Untitled',
       url: `${PUBLIC_URL}/s/${x.token}`,
       updatedAt: x.updatedAt,
     }))
@@ -97,7 +97,7 @@ export function shareRoutes({ res, path, method }: Ctx): boolean {
   const sh = path.match(/^\/api\/chats\/([\w-]+)\/share$/)
   if (!sh) return false
   const chat = getChat(sh[1]!)
-  if (!chat) throw new HttpError(404, 'Чат не знайдено')
+  if (!chat) throw new HttpError(404, 'Chat not found')
   if (method === 'GET') {
     const share = getShareByChat(chat.id)
     return send(res, 200, { share: share ? shareInfo(share) : null })
@@ -105,7 +105,7 @@ export function shareRoutes({ res, path, method }: Ctx): boolean {
   if (method === 'POST') {
     const prev = getShareByChat(chat.id)
     const share = upsertShare(chat.id, prev?.token ?? randomBytes(18).toString('base64url'), Date.now())
-    // Підтягнути картки посилань заздалегідь: глядач бачить лише те, що вже в кеші.
+    // Prefetch link cards: the viewer sees only what is already in the cache.
     for (const m of sharedMessages(share)) for (const u of linkTargets(m)) void unfurl(u).catch(() => {})
     return send(res, 200, { share: shareInfo(share) })
   }

@@ -1,4 +1,4 @@
-// Чати, списки й повідомлення: надсилання, керування ходом Hermes, повтор, редагування, гілки.
+// Chats, lists and messages: sending, steering the Hermes run, retry, edit, branches.
 import type { Attachment, ChatMode, ModelChoice } from '../../src/shared.ts'
 import {
   type ChatRow,
@@ -44,14 +44,14 @@ import { serveFile } from './files.ts'
 import { newId } from '../util.ts'
 
 const isMode = (v: unknown): v is ChatMode => v === 'ask' || v === 'auto' || v === 'plan'
-const LEGACY = 'Цей чат створено старою версією чату: його можна читати, а продовжити розмову — у новому чаті'
+const LEGACY = 'This chat was created by an older version of the chat: you can read it, but continue the conversation in a new chat'
 
 function shortTitle(text: string) {
   const t = text.replace(/\s+/g, ' ').trim()
   return t.length > 60 ? t.slice(0, 57).trimEnd() + '…' : t
 }
 
-/** Помилки рідного протоколу — у HTTP-статуси. */
+/** Native protocol errors → HTTP statuses. */
 async function native<T>(fn: () => Promise<T>): Promise<T> {
   try {
     return await fn()
@@ -72,13 +72,13 @@ async function sendMessage(body: { chatId?: string; text?: string; attachments?:
     .map((id) => getUpload(String(id)))
     .filter((u) => u != null)
     .map(({ path: _p, ...a }) => a)
-  if (!text && !attachments.length) throw new HttpError(400, 'Порожнє повідомлення')
+  if (!text && !attachments.length) throw new HttpError(400, 'Empty message')
 
   let chat = body.chatId ? getChat(body.chatId) : null
-  if (body.chatId && !chat) throw new HttpError(404, 'Чат не знайдено')
+  if (body.chatId && !chat) throw new HttpError(404, 'Chat not found')
   if (chat && chat.engine !== 'native') throw new HttpError(410, LEGACY)
   if (!chat) {
-    // Сесія Hermes створиться при відправці.
+    // The Hermes session is created when the message is sent.
     const id = newId()
     chat = createChat(id, '', body.model ?? null, 'native')
     updateChat(id, {
@@ -90,7 +90,7 @@ async function sendMessage(body: { chatId?: string; text?: string; attachments?:
   } else if (body.model !== undefined) {
     updateChat(chat.id, { model: body.model })
   }
-  if (chat.running) throw new HttpError(409, 'Hermes ще працює над попередньою задачею')
+  if (chat.running) throw new HttpError(409, 'Hermes is still working on the previous task')
   chat = getChat(chat.id)!
 
   emitChat(chat.id)
@@ -98,7 +98,7 @@ async function sendMessage(body: { chatId?: string; text?: string; attachments?:
     text.startsWith('/') && !attachments.length
       ? await nativeCommand(chat, text)
       : chat.mode === 'plan' && !attachments.length
-        ? await nativeCommand(chat, `/plan ${text}`, text) // «Лише план»: Hermes складає план і нічого не виконує
+        ? await nativeCommand(chat, `/plan ${text}`, text) // "Plan only": Hermes writes a plan and executes nothing
         : await nativeSend(chat, text, attachments)
   emitChat(chat.id)
   return {
@@ -107,7 +107,7 @@ async function sendMessage(body: { chatId?: string; text?: string; attachments?:
   }
 }
 
-/** Видалити чат повністю: зупинити роботу Hermes, прибрати файли, сесію Hermes і посилання. */
+/** Delete the chat entirely: stop Hermes' work, remove the files, the Hermes session and the links. */
 async function removeChat(chat: ChatRow) {
   const messages = listMessages(chat.id)
   if (chat.engine === 'native') {
@@ -117,7 +117,7 @@ async function removeChat(chat: ChatRow) {
     }
     forgetChat(chat.id)
   }
-  // Вкладення цього чату, які більше ніде не використовуються, видаляємо одразу.
+  // Attachments of this chat that are no longer used anywhere are deleted right away.
   const attached = new Set(messages.flatMap((x) => x.attachments.map((a) => a.id)))
   deleteChat(chat.id)
   if (attached.size) sweepUploads(0, attached)
@@ -127,26 +127,26 @@ async function removeChat(chat: ChatRow) {
 
 export async function chatRoutes({ req, res, path, method }: Ctx): Promise<boolean> {
   if (path === '/api/chats' && method === 'GET') {
-    // Запускає синхронізацію з desktop-сесіями Hermes у фоні: нові чати прийдуть SSE-подією, список не гальмуємо.
+    // Starts a background sync with Hermes' desktop sessions: new chats arrive as an SSE event, so we don't stall the list.
     void syncGatewayChats()
     return send(res, 200, listChats().map(publicChat))
   }
   if (path === '/api/messages' && method === 'POST') return send(res, 200, await sendMessage(await readJson(req)))
 
-  // Видалити всі чати. Потрібне підтвердження словом, щоб випадковий запит нічого не стер.
+  // Delete all chats. Requires a confirmation word so an accidental request wipes nothing.
   if (path === '/api/chats/delete-all' && method === 'POST') {
     const b = await readJson<{ confirm?: string }>(req)
-    if (b.confirm !== 'видалити') throw new HttpError(400, 'Потрібне підтвердження')
+    if (b.confirm !== 'delete-all') throw new HttpError(400, 'Confirmation required')
     const all = listChats()
     for (const c of all) await removeChat(c)
     return send(res, 200, { deleted: all.length })
   }
 
-  // ---------- Списки чатів ----------
+  // ---------- Chat lists ----------
   if (path === '/api/lists' && method === 'GET') return send(res, 200, listLists())
   if (path === '/api/lists' && method === 'POST') {
     const { name } = await readJson<{ name?: string }>(req)
-    if (!name?.trim()) throw new HttpError(400, 'Дай списку назву')
+    if (!name?.trim()) throw new HttpError(400, 'Give the list a name')
     const list = createList(newId(), name.trim().slice(0, 60))
     emit({ type: 'lists', lists: listLists() })
     return send(res, 200, list)
@@ -168,7 +168,7 @@ export async function chatRoutes({ req, res, path, method }: Ctx): Promise<boole
   let m = path.match(/^\/api\/chats\/([\w-]+)$/)
   if (m) {
     const chat = getChat(m[1]!)
-    if (!chat) throw new HttpError(404, 'Чат не знайдено')
+    if (!chat) throw new HttpError(404, 'Chat not found')
     if (method === 'GET') return send(res, 200, chatView(chat))
     if (method === 'PATCH') {
       const b = await readJson<{ title?: string; pinned?: boolean; model?: ModelChoice; mode?: string; listId?: string | null; muted?: boolean }>(req)
@@ -195,12 +195,12 @@ export async function chatRoutes({ req, res, path, method }: Ctx): Promise<boole
     return false
   }
 
-  // Повтор, редагування й відгалуження.
+  // Retry, edit and branching.
   m = path.match(/^\/api\/messages\/([\w-]+)\/(retry|edit|branch)$/)
   if (m && method === 'POST') {
     const target = getMessage(m[1]!)
     const chat = target ? getChat(target.chatId) : null
-    if (!target || !chat) throw new HttpError(404, 'Повідомлення не знайдено')
+    if (!target || !chat) throw new HttpError(404, 'Message not found')
     if (chat.engine !== 'native') throw new HttpError(410, LEGACY)
     const action = m[2]
     if (action === 'branch') {
@@ -213,11 +213,11 @@ export async function chatRoutes({ req, res, path, method }: Ctx): Promise<boole
       const msgs = listMessages(chat.id)
       const idx = msgs.findIndex((x) => x.id === target.id)
       const prev = msgs.slice(0, idx).reverse().find((x) => x.role === 'user')
-      if (!prev) throw new HttpError(400, 'Немає повідомлення, яке можна повторити')
+      if (!prev) throw new HttpError(400, 'No message to retry')
       userId = prev.id
     }
     const b = action === 'edit' ? await readJson<{ text?: string }>(req) : {}
-    if (action === 'edit' && !b.text?.trim()) throw new HttpError(400, 'Порожній текст')
+    if (action === 'edit' && !b.text?.trim()) throw new HttpError(400, 'Empty text')
     await native(() => nativeRewind(chat, userId, b.text))
     emitChat(chat.id)
     return send(res, 200, chatView(chat))
@@ -225,8 +225,8 @@ export async function chatRoutes({ req, res, path, method }: Ctx): Promise<boole
 
   m = path.match(/^\/api\/chats\/([\w-]+)\/read$/)
   if (m && method === 'POST') {
-    if (!getChat(m[1]!)) throw new HttpError(404, 'Чат не знайдено')
-    // Інші пристрої теж знімуть позначку.
+    if (!getChat(m[1]!)) throw new HttpError(404, 'Chat not found')
+    // Other devices clear the marker too.
     if (markRead(m[1]!)) emitChat(m[1]!)
     return send(res, 200, { ok: true })
   }
@@ -234,14 +234,14 @@ export async function chatRoutes({ req, res, path, method }: Ctx): Promise<boole
   m = path.match(/^\/api\/chats\/([\w-]+)\/control$/)
   if (m && method === 'POST') {
     const chat = getChat(m[1]!)
-    if (!chat || chat.engine !== 'native') throw new HttpError(404, 'Чат не знайдено')
+    if (!chat || chat.engine !== 'native') throw new HttpError(404, 'Chat not found')
     const { command } = await readJson<{ command?: string }>(req)
-    // Лише керування автоматизаціями сесії, без довільних команд.
-    if (!command || !/^\/(goal|loop|heartbeat)( (pause|resume|clear|stop|off|status))?$/.test(command.trim())) throw new HttpError(400, 'Невідома дія')
+    // Only session automation controls, no arbitrary commands.
+    if (!command || !/^\/(goal|loop|heartbeat)( (pause|resume|clear|stop|off|status))?$/.test(command.trim())) throw new HttpError(400, 'Unknown action')
     return send(res, 200, { output: await native(() => nativeControl(chat, command.trim())) })
   }
 
-  // Голос: запис із поля вводу → текст; відповідь Hermes → аудіо (див. voice.ts).
+  // Voice: a recording from the input box → text; Hermes' reply → audio (see voice.ts).
   if (path === '/api/voice/transcribe' && method === 'POST') {
     const audio = await readBody(req, MAX_RECORDING)
     return send(res, 200, { text: await transcribe(audio, String(req.headers['content-type'] ?? '')) })
@@ -249,28 +249,28 @@ export async function chatRoutes({ req, res, path, method }: Ctx): Promise<boole
   m = path.match(/^\/api\/messages\/([\w-]+)\/speech$/)
   if (m && (method === 'GET' || method === 'HEAD')) {
     const msg = liveMessage(m[1]!)
-    if (!msg || msg.role !== 'assistant') throw new HttpError(404, 'Повідомлення не знайдено')
-    if (['queued', 'running', 'stopping'].includes(msg.status)) throw new HttpError(409, 'Hermes ще відповідає')
+    if (!msg || msg.role !== 'assistant') throw new HttpError(404, 'Message not found')
+    if (['queued', 'running', 'stopping'].includes(msg.status)) throw new HttpError(409, 'Hermes is still replying')
     const audio = await speech(msg.id, msg.text.replace(/^.*MEDIA:\S.*$/gm, '').trim())
     return serveFile(req, res, { id: msg.id, name: 'Hermes.mp3', mime: audio.mime, size: 0, path: audio.path }, false)
   }
 
-  // Керування ходом, що триває: зупинити, доповнити, відповісти на запит дозволу чи уточнення.
+  // Steering the run in progress: stop it, add to it, answer a permission or clarification request.
   m = path.match(/^\/api\/messages\/([\w-]+)\/(stop|steer|btw|approval|clarify)$/)
   if (m && method === 'POST') {
     const id = m[1]!
     const action = m[2]!
     const msg = liveMessage(id)
-    if (!msg) throw new HttpError(404, 'Повідомлення не знайдено')
+    if (!msg) throw new HttpError(404, 'Message not found')
     if (getChat(msg.chatId)?.engine !== 'native') throw new HttpError(410, LEGACY)
     if (action === 'stop') await native(() => nativeStop(id))
     else if (action === 'steer' || action === 'btw') {
       const { text } = await readJson<{ text?: string }>(req)
-      if (!text?.trim()) throw new HttpError(400, 'Порожній текст')
+      if (!text?.trim()) throw new HttpError(400, 'Empty text')
       await native(() => (action === 'btw' ? nativeBtw(id, text.trim()) : nativeSteer(id, text.trim())))
     } else {
       const b = await readJson<{ promptId?: string; generation?: number; value?: string }>(req)
-      if (!b.promptId || typeof b.value !== 'string') throw new HttpError(400, 'Немає відповіді')
+      if (!b.promptId || typeof b.value !== 'string') throw new HttpError(400, 'No answer')
       await native(() => nativeAnswer(id, action as 'approval' | 'clarify', b.promptId!, Number(b.generation ?? 0), b.value!))
     }
     return send(res, 200, { ok: true })

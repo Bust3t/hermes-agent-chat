@@ -1,16 +1,16 @@
-"""Голос для чату: розпізнавання мови й озвучка засобами самого Hermes (налаштування stt і tts у config.yaml).
+"""Voice for the chat: speech recognition and speech synthesis with Hermes own facilities (stt and tts settings in config.yaml).
 
-Довгоживучий процес у середовищі Hermes (команду дає `hermes --print-runtime-command`): модель локального
-Whisper завантажується один раз і лишається в пам'яті між записами. Запити — рядки JSON на stdin:
+A long-lived process in the Hermes environment (the command comes from `hermes --print-runtime-command`): the local
+Whisper model is loaded once and stays in memory between recordings. Requests are JSON lines on stdin:
   {"id": 1, "op": "stt", "path": "/…/voice.m4a"}         → {"id": 1, "text": "…"}
   {"id": 2, "op": "tts", "text": "…", "out": "/…/a.mp3"}  → {"id": 2, "files": ["/…/a.mp3"]}
-Помилка — {"id": …, "error": "…"}. Процес завершується, коли закривається stdin.
+An error — {"id": …, "error": "…"}. The process exits when stdin is closed.
 """
 import json
 import sys
 
-# Підказка мови для локального Whisper: без неї він часто «перекладає» українську на англійську.
-# Мова лишається автовизначеною, тож російська чи англійська розпізнаються як є.
+# Language hint for the local Whisper: without it, it often "translates" Ukrainian into English.
+# The language stays auto-detected, so Russian or English are recognised as they are.
 STT_PROMPT = "Привіт. Це повідомлення українською."
 
 
@@ -25,7 +25,7 @@ def stt(path: str) -> str:
     else:
         result = tt.transcribe_audio(path, source="webchat")
     if not result.get("success"):
-        raise RuntimeError(result.get("error") or "не вдалося розпізнати")
+        raise RuntimeError(result.get("error") or "could not recognise")
     return (result.get("transcript") or "").strip()
 
 
@@ -34,7 +34,7 @@ def tts(text: str, out: str) -> list:
 
     result = json.loads(text_to_speech_tool(text, output_path=out))
     if not result.get("success"):
-        raise RuntimeError(result.get("error") or "не вдалося озвучити")
+        raise RuntimeError(result.get("error") or "could not speak")
     return result.get("file_paths") or [result["file_path"]]
 
 
@@ -51,8 +51,8 @@ def main():
             elif req.get("op") == "tts":
                 res = {"id": rid, "files": tts(req["text"], req["out"])}
             else:
-                res = {"id": rid, "error": "невідома дія"}
-        except Exception as exc:  # одна відповідь на запит, хай що сталося
+                res = {"id": rid, "error": "unknown action"}
+        except Exception as exc:  # one answer per request, no matter what happens
             res = {"id": rid, "error": f"{type(exc).__name__}: {exc}"[:300]}
         sys.stdout.write(json.dumps(res, ensure_ascii=False) + "\n")
         sys.stdout.flush()

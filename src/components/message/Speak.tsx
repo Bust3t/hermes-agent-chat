@@ -1,5 +1,5 @@
-// «Прочитати вголос»: озвучку відповіді робить сервер (Hermes TTS або голос macOS), тут лише програвання.
-// Один спільний програвач на весь чат: нова озвучка зупиняє попередню, а аудіовкладення — її.
+// "Read aloud": the answer is voiced by the server (Hermes TTS or the macOS voice), here it is only played back.
+// One shared player for the whole chat: a new voice-over stops the previous one, and an audio attachment stops it.
 import { AlertTriangle, Loader2, Square, Volume2 } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { emit, on } from '../../bus.ts'
@@ -26,7 +26,7 @@ function player(): HTMLAudioElement {
   a.addEventListener('waiting', () => state === 'playing' && set('loading'))
   a.addEventListener('ended', () => set('idle'))
   a.addEventListener('error', () => a.src && set('error'))
-  // Почав грати аудіоплеєр вкладення: озвучку зупиняємо.
+  // The attachment's audio player started playing: stop the voice-over.
   on('audio-play', (id) => id !== 'speech' && stop())
   audio = a
   return a
@@ -41,7 +41,7 @@ function stop() {
   set('idle')
 }
 
-/** Почати озвучку: src і play() — прямо в обробнику натискання, інакше iPhone не дасть грати. */
+/** Start the voice-over: src and play() right in the click handler, otherwise iPhone won't allow playback. */
 function play(messageId: string) {
   const a = player()
   owner = messageId
@@ -60,7 +60,7 @@ export function SpeakButton({ messageId }: { messageId: string }) {
   }, [])
   const mine = owner === messageId
   const s: State = mine ? state : 'idle'
-  const label = s === 'loading' ? t('Готую озвучку… (натисни, щоб скасувати)') : s === 'playing' ? t('Зупинити') : s === 'error' ? t('Не вдалося озвучити. Ще раз?') : t('Прочитати вголос')
+  const label = s === 'loading' ? t('Preparing audio… (click to cancel)') : s === 'playing' ? t('Stop') : s === 'error' ? t('Couldn’t read aloud. Try again?') : t('Read aloud')
   return (
     <button type="button" className={`icon-btn ${s === 'playing' ? 'is-speaking' : ''}`} title={label} aria-label={label} onClick={() => (mine && (s === 'loading' || s === 'playing') ? stop() : play(messageId))}>
       {s === 'loading' ? <Loader2 size={16} className="spin" /> : s === 'playing' ? <Square size={14} fill="currentColor" /> : s === 'error' ? <AlertTriangle size={16} /> : <Volume2 size={16} />}

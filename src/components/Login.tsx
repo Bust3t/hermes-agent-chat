@@ -16,7 +16,7 @@ export function Login({ onDone }: { onDone: () => void }) {
       .methods()
       .then((m) => {
         setMethods(m)
-        // Ключ підказується прямо в полі логіна, як збережений пароль.
+        // The key is suggested right in the login field, like a saved password.
         if (m.passkeys && passkey.supported()) void passkey.autofillLogin().then((ok) => ok && onDone())
       })
       .catch(() => setMethods({ passkeys: false, password: true }))
@@ -32,7 +32,7 @@ export function Login({ onDone }: { onDone: () => void }) {
       onDone()
     } catch (err) {
       setError((err as Error).message)
-      // Повертаємо автопідказку після невдалої спроби.
+      // Return the autofill after a failed attempt.
       if (methods?.passkeys) void passkey.autofillLogin().then((ok) => ok && onDone())
     } finally {
       setBusy('')
@@ -66,20 +66,20 @@ export function Login({ onDone }: { onDone: () => void }) {
         {showKey && (
           <button type="button" className="btn btn-primary btn-wide key-btn" disabled={busy === 'key'} onClick={() => void withKey()}>
             {busy === 'key' ? <Loader2 size={18} className="spin" /> : <KeyRound size={18} />}
-            {t('Увійти з ключем')}
+            {t('Sign in with a passkey')}
           </button>
         )}
-        {showKey && showPassword && <div className="login-or">{t('або')}</div>}
+        {showKey && showPassword && <div className="login-or">{t('or')}</div>}
         {showPassword && (
           <>
-            <input autoComplete="username webauthn" aria-label={t('Логін')} placeholder={t('Логін')} value={username} onChange={(e) => setUsername(e.target.value)} />
-            <input type="password" autoComplete="current-password" aria-label={t('Пароль')} placeholder={t('Пароль')} value={password} onChange={(e) => setPassword(e.target.value)} />
+            <input autoComplete="username webauthn" aria-label={t('Username')} placeholder={t('Username')} value={username} onChange={(e) => setUsername(e.target.value)} />
+            <input type="password" autoComplete="current-password" aria-label={t('Password')} placeholder={t('Password')} value={password} onChange={(e) => setPassword(e.target.value)} />
             <button type="submit" className={`btn btn-wide ${showKey ? '' : 'btn-primary'}`} disabled={busy === 'password' || !username || !password}>
-              {busy === 'password' ? <Loader2 size={18} className="spin" /> : t('Увійти з паролем')}
+              {busy === 'password' ? <Loader2 size={18} className="spin" /> : t('Sign in with password')}
             </button>
           </>
         )}
-        {!showPassword && !showKey && methods && <div className="login-error">{t('Цей браузер не підтримує ключі доступу.')}</div>}
+        {!showPassword && !showKey && methods && <div className="login-error">{t('This browser doesn’t support passkeys.')}</div>}
         {error && <div className="login-error">{error}</div>}
       </form>
     </div>

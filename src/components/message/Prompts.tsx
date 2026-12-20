@@ -1,4 +1,4 @@
-// Запити Hermes на рішення: дозвіл на команду й уточнювальне питання.
+// Hermes' requests for a decision: permission for a command and a clarifying question.
 import { Check, CircleCheck, CircleHelp, CircleX, Loader2, PenLine, ShieldAlert } from 'lucide-react'
 import { useState } from 'react'
 import { api } from '../../api.ts'
@@ -8,10 +8,10 @@ import { Markdown } from '../Markdown.tsx'
 
 // Raw source strings, translated at render time — t() here would freeze the language at import.
 const CHOICE_LABEL: Record<string, string> = {
-  once: 'Дозволити',
-  session: 'Дозволити в цьому чаті',
-  always: 'Дозволяти завжди',
-  deny: 'Відхилити',
+  once: 'Allow',
+  session: 'Allow in this chat',
+  always: 'Always allow',
+  deny: 'Deny',
 }
 
 export function ApprovalCard({ m, p }: { m: Message; p: Extract<Part, { type: 'approval' }> }) {
@@ -33,7 +33,7 @@ export function ApprovalCard({ m, p }: { m: Message; p: Extract<Part, { type: 'a
       <div className={`prompt-done ${denied ? 'is-denied' : ''}`}>
         {denied ? <CircleX size={15} /> : p.choice ? <CircleCheck size={15} /> : <ShieldAlert size={15} />}
         <span>
-          {p.auto ? t('Дозволено автоматично') : p.choice ? (denied ? t('Відхилено') : CHOICE_LABEL[p.choice] ?? p.choice) : t('Запит на дозвіл закрито')}:{' '}
+          {p.auto ? t('Allowed automatically') : p.choice ? (denied ? t('Denied') : CHOICE_LABEL[p.choice] ?? p.choice) : t('Permission request closed')}:{' '}
           <code>{p.command}</code>
         </span>
       </div>
@@ -44,7 +44,7 @@ export function ApprovalCard({ m, p }: { m: Message; p: Extract<Part, { type: 'a
     <div className="prompt-card">
       <div className="prompt-title">
         <ShieldAlert size={18} />
-        <span>{t('Hermes просить дозволу')}</span>
+        <span>{t('Hermes is asking for permission')}</span>
       </div>
       {p.description && <div className="prompt-desc">{p.description}</div>}
       <pre className="prompt-command">{p.command}</pre>
@@ -66,22 +66,22 @@ export function ApprovalCard({ m, p }: { m: Message; p: Extract<Part, { type: 'a
   )
 }
 
-/** Hermes позначає перший варіант як рекомендований підписом «(Recommended)»: показуємо його окремою позначкою. */
+/** Hermes marks the first option as recommended with the "(Recommended)" suffix: we show it as a separate badge. */
 const RECOMMENDED = /\s*\(recommended\)\s*$/i
 const choiceLabel = (c: string) => c.replace(RECOMMENDED, '').trim()
 
-/** Відповідь на питання з кількома виборами приходить JSON-масивом: показуємо списком. */
+/** The answer to a multiple-choice question comes as a JSON array: we show it as a list. */
 export function clarifyAnswerText(answer: string): string {
   try {
     const v: unknown = JSON.parse(answer)
     if (Array.isArray(v)) return v.map((x) => choiceLabel(String(x))).join(', ')
   } catch {
-    /* звичайний текст */
+    /* plain text */
   }
   return choiceLabel(answer)
 }
 
-/** Відповісти на питання Hermes. Своя відповідь пишеться в полі вводу (див. App: поки питання чекає, поле відповідає на нього). */
+/** Answer Hermes' question. Your own answer is typed into the input field (see App: while a question is pending, the field answers it). */
 export async function answerClarify(m: Message, p: Extract<Part, { type: 'clarify' }>, value: string) {
   await api.clarify(m.id, p.promptId, p.generation, value)
 }
@@ -106,7 +106,7 @@ export function ClarifyCard({ m, p }: { m: Message; p: Extract<Part, { type: 'cl
         <CircleHelp size={15} />
         <span>
           {p.question}
-          {p.answer ? <> — <b>{clarifyAnswerText(p.answer)}</b></> : t(' (без відповіді)')}
+          {p.answer ? <> — <b>{clarifyAnswerText(p.answer)}</b></> : t(' (no answer)')}
         </span>
       </div>
     )
@@ -133,7 +133,7 @@ export function ClarifyCard({ m, p }: { m: Message; p: Extract<Part, { type: 'cl
               >
                 <span className={`clarify-mark ${p.multi ? 'is-box' : ''}`}>{p.multi ? on && <Check size={14} strokeWidth={3} /> : i + 1}</span>
                 <span className="clarify-label">{label}</span>
-                {label !== c.trim() && <span className="clarify-rec">{t('Рекомендую')}</span>}
+                {label !== c.trim() && <span className="clarify-rec">{t('Recommended')}</span>}
                 {busy === c && <Loader2 size={16} className="spin" />}
               </button>
             )
@@ -148,12 +148,12 @@ export function ClarifyCard({ m, p }: { m: Message; p: Extract<Part, { type: 'cl
           onClick={() => void answer(JSON.stringify(picked.map(choiceLabel)), 'multi')}
         >
           {busy === 'multi' && <Loader2 size={16} className="spin" />}
-          {t('Відповісти')}
+          {t('Answer')}
         </button>
       )}
       <div className="clarify-hint">
         <PenLine size={14} />
-        {p.choices.length ? t('Або напиши свій варіант у полі внизу') : t('Напиши відповідь у полі внизу')}
+        {p.choices.length ? t('Or write your own option in the field below') : t('Write your answer in the field below')}
       </div>
       {err && <div className="prompt-err">{err}</div>}
     </div>

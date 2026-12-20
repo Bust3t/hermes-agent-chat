@@ -1,4 +1,4 @@
-// Адреса сторінки — єдине джерело маршруту: /c/<чат>, /jobs/…, /kb/…, /plugins/…. Переходи — лише через navigateTo.
+// The page address is the single source of the route: /c/<chat>, /jobs/…, /kb/…, /plugins/…. Navigation goes through navigateTo only.
 import { useSyncExternalStore } from 'react'
 import type { JobsRoute } from './components/Jobs.tsx'
 import type { KbRoute } from './components/Kb.tsx'
@@ -8,10 +8,10 @@ export type Route =
   | { kind: 'chat'; id: string | null }
   | { kind: 'jobs'; jobs: JobsRoute }
   | { kind: 'kb'; kb: KbRoute }
-  /** Плагіни: вкладка і відкритий запис (назва сервера, ключ розширення чи id навички). */
+  /** Plugins: the tab and the open entry (server name, extension key or skill id). */
   | { kind: 'plugins'; tab: PluginTab; id: string | null }
 
-/** Сервіси — MCP-сервери, розширення — code-плагіни Hermes, навички — скіли. */
+/** Services are MCP servers, extensions are Hermes code plugins, skills are Hermes skills. */
 export type PluginTab = 'services' | 'extensions' | 'skills'
 
 const CHANGE = 'chat:route'
@@ -33,13 +33,13 @@ export function parseRoute(pathname: string, search = ''): Route {
 
 export const chatUrl = (id: string | null) => (id ? `/c/${id}` : '/')
 export const jobsUrl = (r: JobsRoute) => (r.kind === 'list' ? '/jobs' : r.kind === 'new' ? '/jobs/new' : `/jobs/${r.id}`)
-/** Ключі розширень і id навичок бувають зі «/» (web/firecrawl, official/…/name): кодуємо одним сегментом. */
+/** Extension keys and skill ids can contain "/" (web/firecrawl, official/…/name): we encode them as one segment. */
 export const pluginsUrl = (tab: PluginTab = 'services', id: string | null = null) =>
   `/plugins${tab === 'services' ? '' : `/${tab}`}${id ? `/${encodeURIComponent(id)}` : ''}`
 export const kbUrl = (r: KbRoute) =>
   r.kind === 'home' ? '/kb' : r.kind === 'graph' ? `/kb/graph${r.focus ? `?focus=${encodeURIComponent(r.focus)}` : ''}` : notePath(r.path)
 
-/** Перейти на сторінку застосунку без перезавантаження. */
+/** Go to an app page without reloading. */
 export function navigateTo(url: string, replace = false) {
   if (location.pathname + location.search !== url) history[replace ? 'replaceState' : 'pushState'](null, '', url)
   window.dispatchEvent(new Event(CHANGE))
@@ -57,7 +57,7 @@ function subscribe(fn: () => void) {
 const snapshot = () => location.pathname + location.search
 let cache: { key: string; route: Route } | null = null
 
-/** Поточний маршрут; змінюється на «Назад»/«Вперед» і на navigateTo. */
+/** The current route; changes on Back/Forward and on navigateTo. */
 export function useRoute(): Route {
   const key = useSyncExternalStore(subscribe, snapshot)
   if (cache?.key !== key) cache = { key, route: parseRoute(location.pathname, location.search) }

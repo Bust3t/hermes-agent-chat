@@ -1,5 +1,5 @@
-// Розширення — code-плагіни Hermes: каталог plugin-catalog і те, що лежить у ~/.hermes/plugins.
-// Каталог — HTTP-маршрут gateway (RPC його не віддає), керування — RPC plugins.manage.
+// Extensions — Hermes code plugins: the plugin-catalog and whatever sits in ~/.hermes/plugins.
+// The catalog is a gateway HTTP route (RPC does not serve it), management is the plugins.manage RPC.
 import { basename } from 'node:path'
 import type { Extension, ExtensionResult, ExtensionSetting } from '../src/shared.ts'
 import { emit } from './events.ts'
@@ -36,7 +36,7 @@ type Row = {
   update_available?: boolean
 }
 
-/** Каталог важить ~2 МБ і щоразу збирається з диска й мережі: тримаємо копію 10 хвилин. */
+/** The catalog is ~2 MB and is assembled from disk and network every time: we cache a copy for 10 minutes. */
 const CATALOG_TTL = 10 * 60_000
 let catalog: { at: number; entries: CatalogEntry[] } | null = null
 
@@ -48,7 +48,7 @@ async function loadCatalog(): Promise<CatalogEntry[]> {
   const entries = r.entries.filter((e) => {
     if (removed.has(e.name)) return false
     if (e.platforms?.length && !e.platforms.includes(os)) return false
-    // Лише інтерфейс десктопного застосунку: у чаті від нього нічого не зміниться.
+    // Desktop app UI only: nothing changes for it in the chat.
     const c = e.capabilities ?? {}
     const nothing = !c.provides_tools?.length && !c.provides_hooks?.length && !c.provides_middleware?.length && !c.requires_env?.length
     return !(e.category === 'desktop' && nothing)
@@ -59,13 +59,13 @@ async function loadCatalog(): Promise<CatalogEntry[]> {
 
 async function rows(): Promise<Row[]> {
   const r = await gateway.rpc<{ plugins: Row[] }>('plugins.manage', { action: 'list' }, 60_000)
-  // Вбудовані плагіни Hermes (провайдери, платформи) — частина самого Hermes, не те, що людина ставить.
+  // Built-in Hermes plugins (providers, platforms) are part of Hermes itself, not something a person installs.
   return r.plugins.filter((p) => p.source !== 'bundled')
 }
 
 const issues = (v: CatalogEntry['known_issues']) => (Array.isArray(v) ? v : v ? [v] : [])
 
-/** У списку — лише те, що видно в рядку (каталог великий); повний запис — для картки. */
+/** The list carries only what is visible in a row (the catalog is large); the full record is for the card. */
 function fromCatalog(e: CatalogEntry, row: Row | undefined, full: boolean): Extension {
   const description = e.description ?? ''
   return {
@@ -95,7 +95,7 @@ function installedPart(row: Row | undefined) {
   }
 }
 
-/** Плагін не з каталогу: своя тека в ~/.hermes/plugins чи git-репозиторій. */
+/** A plugin not from the catalog: its own folder in ~/.hermes/plugins or a git repository. */
 function fromRow(row: Row): Extension {
   return {
     name: row.name,
@@ -130,7 +130,7 @@ export async function getExtension(name: string): Promise<Extension> {
   const entry = entries.find((e) => e.name === name)
   if (entry) return fromCatalog(entry, row, true)
   if (row) return fromRow(row)
-  throw new HttpError(404, 'Такого розширення немає')
+  throw new HttpError(404, 'No such extension')
 }
 
 function changed() {
@@ -144,15 +144,15 @@ const result = (r: Activation): ExtensionResult => ({
   missingEnv: r.missing_env ?? [],
 })
 
-/** Встановлення: Hermes клонує репозиторій за закріпленим комітом, сканує код, ставить залежності й вмикає. */
+/** Installation: Hermes clones the repository at the pinned commit, scans the code, installs dependencies and enables it. */
 export async function installExtension(name: string): Promise<ExtensionResult> {
   const entry = (await loadCatalog()).find((e) => e.name === name)
-  if (!entry) throw new HttpError(404, 'Цього розширення немає в каталозі Hermes')
+  if (!entry) throw new HttpError(404, 'This extension is not in the Hermes catalog')
   try {
     const r = await gateway.rpc<Activation>('plugins.manage', { action: 'install', catalog_name: name, identifier: '', enable: true }, 600_000)
     return result(r)
   } catch (err) {
-    throw rpcFailure(err, 'Hermes не зміг встановити розширення')
+    throw rpcFailure(err, 'Hermes could not install the extension')
   } finally {
     changed()
   }
@@ -160,12 +160,12 @@ export async function installExtension(name: string): Promise<ExtensionResult> {
 
 export async function toggleExtension(name: string, enable: boolean): Promise<ExtensionResult> {
   const ext = await getExtension(name)
-  if (!ext.key) throw new HttpError(400, 'Розширення ще не встановлено')
+  if (!ext.key) throw new HttpError(400, 'The extension is not installed yet')
   try {
-    // enable обов'язково явний: без нього Hermes вимикає.
+    // enable must be explicit: without it Hermes disables the plugin.
     return result(await gateway.rpc<Activation>('plugins.manage', { action: 'toggle', key: ext.key, enable }, 300_000))
   } catch (err) {
-    throw rpcFailure(err, 'Hermes не зміг змінити розширення')
+    throw rpcFailure(err, 'Hermes could not change the extension')
   } finally {
     changed()
   }
@@ -173,20 +173,20 @@ export async function toggleExtension(name: string, enable: boolean): Promise<Ex
 
 export async function removeExtension(name: string) {
   const ext = await getExtension(name)
-  if (!ext.dir) throw new HttpError(400, 'Розширення ще не встановлено')
+  if (!ext.dir) throw new HttpError(400, 'The extension is not installed yet')
   try {
     await gateway.rpc('plugins.manage', { action: 'remove', name: ext.dir }, 120_000)
   } catch (err) {
-    throw rpcFailure(err, 'Hermes не зміг видалити розширення')
+    throw rpcFailure(err, 'Hermes could not delete the extension')
   } finally {
     changed()
   }
 }
 
-/** Оновлення до нового коміту з каталогу; якщо воно додає можливостей, спершу питаємо згоди. */
+/** Update to a new commit from the catalog; if it adds capabilities, we ask for consent first. */
 export async function updateExtension(name: string, accept: boolean): Promise<ExtensionResult> {
   const ext = await getExtension(name)
-  if (!ext.dir) throw new HttpError(400, 'Розширення ще не встановлено')
+  if (!ext.dir) throw new HttpError(400, 'The extension is not installed yet')
   try {
     const r = await gateway.rpc<Activation & { ok?: boolean; consent_required?: boolean; delta_lines?: string[] }>(
       'plugins.manage',
@@ -196,19 +196,19 @@ export async function updateExtension(name: string, accept: boolean): Promise<Ex
     if (r.consent_required) return { ...result(r), consent: r.delta_lines ?? [] }
     return result(r)
   } catch (err) {
-    throw rpcFailure(err, 'Hermes не зміг оновити розширення')
+    throw rpcFailure(err, 'Hermes could not update the extension')
   } finally {
     changed()
   }
 }
 
 /**
- * Налаштування: звичайні поля — у config.yaml через Hermes, секрети й потрібні змінні — у ~/.hermes/.env.
- * У .env пишемо лише ті змінні, які оголосило саме це розширення.
+ * Settings: ordinary fields go to config.yaml through Hermes, secrets and required variables go to ~/.hermes/.env.
+ * We write to .env only the variables this extension itself declared.
  */
 export async function configureExtension(name: string, values: Record<string, unknown>): Promise<Extension> {
   const ext = await getExtension(name)
-  if (!ext.key) throw new HttpError(400, 'Розширення ще не встановлено')
+  if (!ext.key) throw new HttpError(400, 'The extension is not installed yet')
   const fields = new Map(ext.settings.map((f) => [f.key, f]))
   const envNames = new Set([...ext.requiresEnv, ...ext.settings.flatMap((f) => (f.env ? [f.env] : []))])
   const plain: Record<string, unknown> = {}
@@ -219,12 +219,12 @@ export async function configureExtension(name: string, values: Record<string, un
       if (typeof v === 'string' && v.trim()) env.push([f.env, v.trim()])
     } else if (f) plain[k] = v
     else if (envNames.has(k) && typeof v === 'string' && v.trim()) env.push([k, v.trim()])
-    else throw new HttpError(400, `Невідоме поле «${k}»`)
+    else throw new HttpError(400, `Unknown field "${k}"`)
   }
   try {
     if (Object.keys(plain).length) await gateway.rpc('plugins.manage', { action: 'settings', key: ext.key, values: plain }, 60_000)
   } catch (err) {
-    throw rpcFailure(err, 'Hermes не прийняв налаштування')
+    throw rpcFailure(err, 'Hermes did not accept the settings')
   }
   for (const [key, value] of env) await api('PUT', '/api/env', { key, value })
   changed()

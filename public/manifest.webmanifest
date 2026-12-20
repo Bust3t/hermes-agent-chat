@@ -1,14 +1,14 @@
 {
   "name": "Hermes",
   "short_name": "Hermes",
-  "description": "Чат із Hermes Agent",
+  "description": "Chat with Hermes Agent",
   "id": "/",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
   "background_color": "#ffffff",
   "theme_color": "#ffffff",
-  "lang": "uk",
+  "lang": "en",
   "icons": [
     { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
     { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },

@@ -1,4 +1,4 @@
-// Типи, спільні для сервера й клієнта. Без імпортів: файл читає і Node (type stripping), і Vite.
+// Types shared by the server and the client. Without imports: the file is read by both Node (type stripping) and Vite.
 
 export type MessageStatus = 'queued' | 'running' | 'stopping' | 'done' | 'error' | 'cancelled' | 'interrupted'
 
@@ -7,11 +7,11 @@ export type Attachment = {
   name: string
   mime: string
   size: number
-  /** Великий файл лишився на сервері (не скопійовано); віддається за шляхом через тимчасове посилання. */
+  /** A large file stayed on the server (not copied); it is served by path through a temporary link. */
   ref?: boolean
 }
 
-/** Одна подія з ходу виконання задачі Hermes, у порядку появи. */
+/** One event from a turn of a Hermes task, in order of appearance. */
 export type Part =
   | { type: 'text'; text: string }
   | { type: 'reasoning'; text: string }
@@ -33,7 +33,7 @@ export type Part =
       choices: string[]
       state: 'pending' | 'answered' | 'settled'
       choice?: string
-      /** Дозволено автоматично (налаштування «Дозволяти все»). */
+      /** Allowed automatically (the "Allow everything" setting). */
       auto?: boolean
     }
   | {
@@ -48,11 +48,11 @@ export type Part =
     }
   | { type: 'subagent'; id: string; goal: string; status: 'running' | 'done' | 'error'; summary?: string; duration?: number }
   | { type: 'steer'; text: string }
-  /** Питання «до речі» (/btw) під час роботи: Hermes відповідає окремо, не перериваючи задачу й не пишучи в історію. */
+  /** A question "by the way" (/btw) during work: Hermes answers separately, without interrupting the task or writing to the history. */
   | { type: 'btw'; taskId: string; question: string; state: 'pending' | 'done' | 'error'; answer?: string }
-  /** Результат слеш-команди (/status, /usage тощо) або службова примітка Hermes. */
+  /** The result of a slash command (/status, /usage and so on) or a service note from Hermes. */
   | { type: 'notice'; text: string }
-  /** Hermes надіслав це повідомлення сам: результат задачі за розкладом або send_message. */
+  /** Hermes sent this message itself: the result of a scheduled task or send_message. */
   | { type: 'delivered'; source: 'cron' | 'hermes'; job?: string; jobId?: string }
 
 export type Usage = { input_tokens?: number; output_tokens?: number; total_tokens?: number }
@@ -61,7 +61,7 @@ export type Message = {
   id: string
   chatId: string
   role: 'user' | 'assistant'
-  /** Текст користувача або фінальна відповідь Hermes. */
+  /** The user's text or Hermes's final reply. */
   text: string
   attachments: Attachment[]
   parts: Part[]
@@ -71,20 +71,20 @@ export type Message = {
   model: string | null
   createdAt: number
   finishedAt: number | null
-  /** Повідомлення має свій хід у Hermes: його можна повторити чи відгалузити. */
+  /** The message has its own turn in Hermes: it can be retried or branched from. */
   turn?: boolean
 }
 
 export type ModelChoice = { provider: string; model: string; effort?: string } | null
 
-/** Стан автоматизацій сесії Hermes: мета (/goal), петля (/loop), серцебиття (/heartbeat). */
+/** State of the Hermes session automations: goal (/goal), loop (/loop), heartbeat (/heartbeat). */
 export type ChatControl = {
   goal?: { title: string; status: string; turns_used?: number; max_turns?: number } | null
   loop?: Record<string, unknown> | null
   heartbeat?: Record<string, unknown> | null
 } | null
 
-/** Режим чату, як у Claude Code: питати дозволу, дозволяти все або лише складати план. */
+/** Chat mode, as in Claude Code: ask for permission, allow everything, or only draw up a plan. */
 export type ChatMode = 'ask' | 'auto' | 'plan'
 
 export type Chat = {
@@ -95,32 +95,32 @@ export type Chat = {
   createdAt: number
   updatedAt: number
   running: boolean
-  /** Відповіді Hermes, які людина ще не бачила (чат не був відкритий, коли вони прийшли). */
+  /** Hermes replies the person has not seen yet (the chat was not open when they arrived). */
   unread: number
-  /** Чат працює через рідний протокол Hermes (команди, повтор, редагування, відгалуження). */
+  /** The chat works through Hermes's native protocol (commands, retry, editing, branching). */
   native?: boolean
   control?: ChatControl
   mode: ChatMode
-  /** Список, до якого користувач додав чат. */
+  /** The list the user added the chat to. */
   listId?: string | null
-  /** Задачі за розкладом, що доставляють результати в цей чат (deliver=webchat:<чат>). */
+  /** Scheduled tasks that deliver results to this chat (deliver=webchat:<chat>). */
   jobs?: ChatJob[]
-  /** Пуші про те, що Hermes сам написав у цей чат (результати задач), вимкнені. */
+  /** Pushes about Hermes writing to this chat on its own (task results) are turned off. */
   muted?: boolean
 }
 
-/** Чат, у який пишуть задачі за розкладом, для сторінки «Розклад». */
+/** The chat scheduled tasks write to, for the "Schedule" page. */
 export type JobChatInfo = { id: string; title: string; updatedAt: number; last: { text: string; at: number; job?: string } | null }
 
-/** Задача за розкладом, прив'язана до чату. */
+/** A scheduled task tied to a chat. */
 export type ChatJob = { id: string; name: string; enabled: boolean; schedule: string; spec?: JobSchedule; nextRunAt: string | null }
 
-/** Список чатів (як проєкти в ChatGPT). */
+/** A list of chats (like projects in ChatGPT). */
 export type ChatList = { id: string; name: string; color: string; position: number }
 
 export type ModelOptions = {
   current: { provider: string; model: string }
-  /** Зусилля за замовчуванням у налаштуваннях Hermes (agent.reasoning_effort). */
+  /** The default effort in the Hermes settings (agent.reasoning_effort). */
   defaultEffort: string
   providers: { slug: string; name: string; models: string[]; reasoning: Record<string, boolean> }[]
 }
@@ -130,7 +130,7 @@ export type JobSchedule =
   | { kind: 'interval'; minutes: number; display?: string }
   | { kind: 'once'; run_at: string; display?: string }
 
-/** Задача за розкладом Hermes (cron). Поля як у /api/jobs Hermes. */
+/** A Hermes scheduled task (cron). Fields as in Hermes's /api/jobs. */
 export type Job = {
   id: string
   name: string
@@ -152,7 +152,7 @@ export type Job = {
   script?: string | null
   skills?: string[]
   created_at?: string
-  /** Чат, куди задача доставляє результати (deliver=webchat…); рахує чат-сервер. */
+  /** The chat the task delivers results to (deliver=webchat…); the chat server counts it. */
   chatId?: string | null
 }
 
@@ -166,48 +166,48 @@ export type JobRun = {
   tools: number
 }
 
-/** Які сповіщення отримує пристрій. */
+/** Which notifications the device receives. */
 export type PushSettings = { replies: boolean; prompts: boolean; jobs: boolean }
 
-/** Повідомлення серверної SSE-шини /api/events. */
+/** A message of the server SSE bus /api/events. */
 export type ServerEvent =
   | { type: 'message'; message: Message }
   | { type: 'chat'; chat: Chat }
   | { type: 'chat-deleted'; chatId: string }
-  /** Уся історія чата замінена на сервері (перенос із gateway-сесії): очисити локальну копію. */
+  /** The whole chat history was replaced on the server (a transfer from a gateway session): clear the local copy. */
   | { type: 'chat-reset'; chatId: string }
   | { type: 'lists'; lists: ChatList[] }
-  /** Hermes змінив нотатки в базі знань. */
+  /** Hermes changed notes in the knowledge base. */
   | { type: 'kb'; paths: string[] }
-  /** Hermes перепідключив MCP-сервери: стан плагінів змінився. */
+  /** Hermes reconnected the MCP servers: the state of the plugins has changed. */
   | { type: 'plugins' }
 
-// ---------- Налаштування ----------
+// ---------- Settings ----------
 
-/** Налаштування чату, спільні для всіх пристроїв (лежать на сервері). */
+/** Chat settings shared by all devices (they live on the server). */
 export type ChatPrefs = {
-  /** Режим нових чатів. */
+  /** The mode of new chats. */
   defaultMode: ChatMode
-  /** Модель і зусилля нових чатів; null — як у налаштуваннях Hermes. */
+  /** The model and effort of new chats; null — as in the Hermes settings. */
   defaultModel: ModelChoice
-  /** Особисті інструкції: додаються до кожного запиту з чату. */
+  /** Personal instructions: added to every request from the chat. */
   instructions: string
-  /** Hermes сам дає назви чатам; інакше назва — початок першого повідомлення. */
+  /** Hermes names chats itself; otherwise the name is the beginning of the first message. */
   autoTitles: boolean
 }
 
 export type SettingsInfo = {
   prefs: ChatPrefs
-  about: { version: string; hermes: boolean; /** null — базу знань не налаштовано (немає VAULT_PATH). */ vault: boolean | null }
+  about: { version: string; hermes: boolean; /** null — the knowledge base is not configured (no VAULT_PATH). */ vault: boolean | null }
 }
 
 export type StorageInfo = { files: number; bytes: number; macFiles: number; linkCache: number; dbBytes: number }
 
 export type ShareListItem = { chatId: string; title: string; url: string; updatedAt: number }
 
-// ---------- Посилання і спільний доступ ----------
+// ---------- Links and sharing ----------
 
-/** Картка посилання: заголовок, опис і картинка зі сторінки (Open Graph), для YouTube — з oEmbed. */
+/** A link card: title, description and image from the page (Open Graph), for YouTube — from oEmbed. */
 export type LinkPreview = {
   url: string
   kind: 'link' | 'youtube'
@@ -215,62 +215,62 @@ export type LinkPreview = {
   description?: string
   image?: string
   /**
-   * Велика картинка зверху — лише фото саме цієї сторінки; мініатюра збоку — обкладинки, товари, малі картинки;
-   * none — заставка сайту (лише в кеші сервера, клієнт картинки не отримує).
+   * A large image on top — only a photo of this very page; a thumbnail on the side — covers, products, small images;
+   * none — the site's splash image (in the server cache only, the client gets no image).
    */
   imageLayout?: 'large' | 'thumb' | 'none'
   siteName?: string
   icon?: string
   videoId?: string
   channel?: string
-  /** Сторінку не вдалося прочитати: показуємо просту картку з доменом. */
+  /** The page could not be read: we show a simple card with the domain. */
   failed?: boolean
 }
 
 export type SharedMessage = Pick<Message, 'id' | 'role' | 'text' | 'attachments' | 'createdAt' | 'model'>
 
-/** Чат, яким поділились: знімок лише для перегляду. */
+/** A shared chat: a snapshot for viewing only. */
 export type SharedChat = { title: string; sharedAt: number; messages: SharedMessage[]; previews: Record<string, LinkPreview> }
 
-/** Стан посилання на чат для власника. */
+/** The state of a chat link for its owner. */
 export type ShareInfo = { token: string; url: string; upto: number; createdAt: number; updatedAt: number; count: number; newer: number }
 
-// ---------- База знань ----------
+// ---------- Knowledge base ----------
 
 export type KbNote = { path: string; title: string; folder: string; mtime: number; size: number; tags: string[] }
 
 export type KbNoteFull = KbNote & {
   body: string
   frontmatter: Record<string, unknown> | null
-  /** [[ціль]] → шлях нотатки або null, якщо такої ще немає. */
+  /** [[target]] → the note path or null if it does not exist yet. */
   links: Record<string, string | null>
   backlinks: { path: string; title: string; folder: string; snippet: string }[]
 }
 
-// ---------- Плагіни (MCP-сервери Hermes) ----------
+// ---------- Plugins (Hermes MCP servers) ----------
 
 export type PluginStatus = 'connected' | 'connecting' | 'failed' | 'needs_auth' | 'disabled' | 'idle'
 
-/** Плагін — MCP-сервер Hermes: запис каталогу (optional-mcps), уже підключений сервер або обидва. */
+/** A plugin — a Hermes MCP server: a catalog entry (optional-mcps), an already connected server, or both. */
 export type Plugin = {
   name: string
   description: string
-  /** Є в каталозі Hermes (його можна встановити й видалити звідси). */
+  /** Present in the Hermes catalog (it can be installed and deleted from here). */
   catalog: boolean
   installed: boolean
   enabled: boolean
-  /** Як входити: oauth — через сторінку сервісу; none — без входу; key — свій ключ чи заголовок. */
+  /** How to sign in: oauth — through the service page; none — without sign-in; key — your own key or header. */
   auth: 'oauth' | 'none' | 'key'
   transport: 'http' | 'stdio'
-  /** Домен сервісу для іконки й підпису (без шляху й токенів), для stdio — null. */
+  /** The service domain for the icon and subtitle (without the path and tokens), for stdio — null. */
   host: string | null
   docs: string | null
-  /** Що треба вписати перед встановленням (asana, n8n). */
+  /** What has to be filled in before installing (asana, n8n). */
   env: { name: string; prompt: string; required: boolean }[]
   examples: string[]
   status: PluginStatus | null
   tools: number | null
-  /** Сервер приніс плагін Hermes: змінювати його тут не можна. */
+  /** The server brought a Hermes plugin: it cannot be changed here. */
   fromPlugin: string | null
 }
 
@@ -278,18 +278,18 @@ export type PluginTool = { name: string; description: string }
 
 export type PluginTest = { ok: boolean; tools: PluginTool[]; error: string | null; needsAuth: boolean }
 
-/** Вхід через OAuth: сторінка сервісу і чи повернеться браузер сам (інакше адресу вставляють вручну). */
+/** Sign-in through OAuth: the service page and whether the browser comes back by itself (otherwise the address is pasted by hand). */
 export type PluginAuthFlow = {
   id: string
   name: string
   status: 'starting' | 'authorization_required' | 'approved' | 'error'
   url: string | null
   error: string | null
-  /** Сервіс поверне браузер на 127.0.0.1: з іншого пристрою адресу після входу треба вставити вручну. */
+  /** The service returns the browser to 127.0.0.1: from another device the address after sign-in has to be pasted by hand. */
   loopback: boolean
 }
 
-// ---------- Розширення (code-плагіни Hermes) ----------
+// ---------- Extensions (Hermes code plugins) ----------
 
 export type ExtensionSetting = {
   key: string
@@ -300,19 +300,19 @@ export type ExtensionSetting = {
   value?: unknown
   default?: unknown
   choices?: string[]
-  /** Для secret: змінна в ~/.hermes/.env і чи вона вже задана (значення не віддаємо). */
+  /** For secret: the variable in ~/.hermes/.env and whether it is already set (we do not give out the value). */
   env?: string
   hasValue?: boolean
 }
 
-/** Запис каталогу плагінів Hermes, уже встановлений плагін або обидва. */
+/** A Hermes plugin catalog entry, an already installed plugin, or both. */
 export type Extension = {
-  /** Назва в каталозі чи з маніфесту; за нею й адреса картки. */
+  /** The name in the catalog or from the manifest; the card address follows it too. */
   name: string
   title: string
   description: string
   category: string
-  /** null — не з каталогу (своя папка, git). */
+  /** null — not from the catalog (your own folder, git). */
   tier: 'official' | 'verified' | 'community' | null
   maintainer: string
   image: string | null
@@ -320,11 +320,11 @@ export type Extension = {
   requiresEnv: string[]
   knownIssues: string[]
   installed: boolean
-  /** Стан у Hermes: увімкнено, вимкнено чи лежить у папці й чекає на увімкнення. */
+  /** State in Hermes: enabled, disabled, or lying in the folder waiting to be enabled. */
   status: 'enabled' | 'disabled' | 'available' | null
-  /** Ключ у реєстрі Hermes (для перемикання й налаштувань). */
+  /** The key in the Hermes registry (for toggling and settings). */
   key: string | null
-  /** Тека в ~/.hermes/plugins (для видалення й оновлення). */
+  /** The folder in ~/.hermes/plugins (for deleting and updating). */
   dir: string | null
   updateAvailable: boolean
   settings: ExtensionSetting[]
@@ -335,23 +335,23 @@ export type ExtensionResult = {
   restartRequired: boolean
   warnings: string[]
   missingEnv: string[]
-  /** Оновлення розширює можливості: показати й попросити згоди. */
+  /** The update extends the capabilities: show it and ask for consent. */
   consent?: string[]
 }
 
-// ---------- Навички (скіли Hermes) ----------
+// ---------- Skills (Hermes skills) ----------
 
 export type Skill = {
-  /** identifier із каталогу або назва встановленої навички. */
+  /** The identifier from the catalog or the name of an installed skill. */
   id: string
   name: string
   description: string
   category: string
   installed: boolean
   enabled: boolean
-  /** Звідки встановлена: bundled — разом із Hermes, hub — з каталогу, agent — створена Hermes чи тобою. */
+  /** Where it was installed from: bundled — together with Hermes, hub — from the catalog, agent — created by Hermes or by you. */
   provenance: 'bundled' | 'hub' | 'agent' | 'external' | null
-  /** Каталог і довіра: builtin (Hermes), trusted, community. */
+  /** Catalog and trust: builtin (Hermes), trusted, community. */
   source: string | null
   trust: 'builtin' | 'trusted' | 'community' | null
   usage: number

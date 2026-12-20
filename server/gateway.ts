@@ -1,4 +1,4 @@
-// Підключення до рідного протоколу Hermes gateway через міст bridge.py (офіційний клієнт Hermes).
+// Connection to the native Hermes gateway protocol through the bridge.py bridge (the official Hermes client).
 import { type ChildProcessWithoutNullStreams, spawn } from 'node:child_process'
 import { delimiter, join } from 'node:path'
 import { createInterface } from 'node:readline'
@@ -18,7 +18,7 @@ export class GatewayError extends Error {
   }
 }
 
-/** Конверт події gateway: {type, session_id, admission_id, execution_generation, payload, sequence, ...}. */
+/** Gateway event envelope: {type, session_id, admission_id, execution_generation, payload, sequence, ...}. */
 export type GatewayEvent = {
   type: string
   session_id?: string
@@ -29,10 +29,10 @@ export type GatewayEvent = {
   payload?: Record<string, unknown>
 } & Record<string, unknown>
 
-/** Відповідь HTTP-маршруту gateway: тіло — JSON, якщо воно розібралось, інакше текст. */
+/** Response of a gateway HTTP route: the body is JSON if it parsed, otherwise text. */
 export type HttpReply<T = unknown> = { status: number; body: T }
 
-/** Рядок транскрипту сесії (as_wire_row): user/assistant — content, tool — tool_name + content-результат. */
+/** A session transcript row (as_wire_row): user/assistant — content, tool — tool_name + result content. */
 export type WireRow = {
   id?: number
   role?: string
@@ -52,7 +52,7 @@ type Pending = { resolve: (v: unknown) => void; reject: (e: Error) => void; time
 type Listeners = {
   event: (e: GatewayEvent) => void
   request: (r: ServerRequest) => void
-  /** Міст (пере)підключився: треба знову підписатися на потрібні сесії. */
+  /** The bridge (re)connected: we must subscribe to the needed sessions again. */
   connected: () => void
 }
 
@@ -65,15 +65,15 @@ class Gateway {
   private backoff = 1000
   private stopped = false
   private listeners: Listeners = { event: () => {}, request: () => {}, connected: () => {} }
-  /** Сесії, на які підписаний поточний міст (після перезапуску — порожньо). */
+  /** Sessions the current bridge is subscribed to (empty after a restart). */
   attached = new Set<string>()
 
-  /** Міст до Hermes піднятий і готовий приймати запити. */
+  /** The bridge to Hermes is up and ready to accept requests. */
   get connected() {
     return this.ready
   }
 
-  /** Підняти міст, якщо він ще не працює (він стартує лише на першу дію), і сказати, чи вдалося. */
+  /** Start the bridge if it is not running yet (it only starts on the first action), and report whether it worked. */
   async check(timeoutMs = 6000): Promise<boolean> {
     try {
       await this.whenReady(timeoutMs)
@@ -89,7 +89,7 @@ class Gateway {
 
   start() {
     if (this.child || this.stopped) return
-    // Шляхи пере-резольвимо на кожен запуск: після оновлення Hermes міст сам підхопить нову теку.
+    // We re-resolve the paths on every start: after a Hermes update the bridge picks up the new directory by itself.
     const hermes = resolveHermesAgentDir()
     const child = spawn(resolveHermesPython(hermes), [BRIDGE], {
       // Windows: keep the child's cwd out of the sealed WindowsApps directory.
@@ -107,7 +107,7 @@ class Gateway {
       const text = d.toString().trim()
       if (text) console.warn(`[gateway-bridge] ${text.slice(0, 500)}`)
     })
-    // Без обробників 'error' невдалий запуск Python (ENOENT) чи запис у мертвий міст (EPIPE) кладе весь сервер.
+    // Without 'error' handlers, a failed Python start (ENOENT) or a write into a dead bridge (EPIPE) would take down the whole server.
     let gone = false
     const down = (why: string) => {
       if (gone) return
@@ -116,17 +116,17 @@ class Gateway {
       this.ready = false
       for (const [id, p] of this.pending) {
         clearTimeout(p.timer)
-        p.reject(new GatewayError('disconnected', 'Зв’язок із Hermes обірвався'))
+        p.reject(new GatewayError('disconnected', 'The connection to Hermes was lost'))
         this.pending.delete(id)
       }
       if (this.stopped) return
-      console.warn(`[gateway] міст завершився (${why}), перепідключаюсь за ${this.backoff / 1000} с`)
+      console.warn(`[gateway] the bridge exited (${why}), reconnecting in ${this.backoff / 1000} s`)
       setTimeout(() => this.start(), this.backoff).unref()
       this.backoff = Math.min(this.backoff * 2, 30_000)
     }
     child.on('error', (err) => down(err.message))
     child.stdin.on('error', () => child.kill())
-    child.on('exit', (code) => down(`код ${code}`))
+    child.on('exit', (code) => down(`code ${code}`))
   }
 
   stop() {
@@ -150,7 +150,7 @@ class Gateway {
       return
     }
     if (msg.closed) {
-      console.warn(`[gateway] з’єднання закрито: ${String(msg.closed)}`)
+      console.warn(`[gateway] the connection was closed: ${String(msg.closed)}`)
       this.child?.kill()
       return
     }
@@ -178,7 +178,7 @@ class Gateway {
       }
       const t = setTimeout(() => {
         this.readyWaiters = this.readyWaiters.filter((x) => x !== w)
-        reject(new GatewayError('unavailable', 'Hermes gateway недоступний'))
+        reject(new GatewayError('unavailable', 'Hermes gateway is unavailable'))
       }, timeoutMs)
       this.readyWaiters.push(w)
     })
@@ -188,18 +188,18 @@ class Gateway {
     return this.call<T>({ method, params }, method, timeoutMs)
   }
 
-  /** HTTP-маршрут gateway (/api/mcp/… тощо). Міст сам додає одноразовий квиток; статус повертається як є. */
+  /** A gateway HTTP route (/api/mcp/… etc.). The bridge adds the one-time ticket itself; the status is returned as is. */
   async http<T = unknown>(method: 'GET' | 'POST' | 'PUT' | 'DELETE', path: string, body?: unknown, timeoutMs = 30_000): Promise<HttpReply<T>> {
     return this.call<HttpReply<T>>({ http: { method, path, body: body ?? null } }, `${method} ${path}`, timeoutMs)
   }
 
-  /** Блок mcp_servers.<name> для запису каталогу Hermes (з фільтром інструментів), без запису в конфіг. */
+  /** The mcp_servers.<name> block for a Hermes catalog entry (with the tool filter), without writing to the config. */
   async catalogConfig(name: string): Promise<Record<string, unknown>> {
-    return this.call({ catalog: name }, `каталог ${name}`, 30_000)
+    return this.call({ catalog: name }, `catalog ${name}`, 30_000)
   }
 
-  /** Повний транскрипт сесії (DISPLAY + ланцюжок до компакції) — те, з чого десктоп читає історію.
-   *  latest=false + offset: сторінки від початку; latest=true: остання сторінка. */
+  /** Full session transcript (DISPLAY + lineage down to compaction) — what the desktop reads history from.
+   *  latest=false + offset: pages from the beginning; latest=true: the last page. */
   async transcriptPage(sessionId: string, limit: number, offset: number, latest: boolean): Promise<TranscriptPage> {
     return this.call({ transcript: { session_id: sessionId, limit, offset, latest } }, 'transcript', 60_000)
   }
@@ -210,11 +210,11 @@ class Gateway {
     return new Promise<T>((resolve, reject) => {
       const timer = setTimeout(() => {
         this.pending.delete(id)
-        reject(new GatewayError('timeout', `Hermes не відповів на ${what}`))
+        reject(new GatewayError('timeout', `Hermes did not answer ${what}`))
       }, timeoutMs + 2000)
       if (!this.child) {
         clearTimeout(timer)
-        return reject(new GatewayError('disconnected', 'Зв’язок із Hermes обірвався'))
+        return reject(new GatewayError('disconnected', 'The connection to Hermes was lost'))
       }
       this.pending.set(id, { resolve: resolve as (v: unknown) => void, reject, timer })
       this.child.stdin.write(JSON.stringify({ id, ...payload, timeout: timeoutMs / 1000 }) + '\n')
@@ -226,7 +226,7 @@ class Gateway {
     this.child.stdin.write(JSON.stringify(error ? { respond: requestId, error } : { respond: requestId, result }) + '\n')
   }
 
-  /** Підписка на сесію (resume). Повертає знімок сесії. Повторна підписка в межах одного мосту — без запиту. */
+  /** Subscribe to a session (resume). Returns a session snapshot. Re-subscribing within one bridge — no request sent. */
   async attach(sessionId: string, force = false): Promise<Record<string, unknown> | null> {
     if (!force && this.attached.has(sessionId)) return null
     const snap = await this.rpc('session.resume', { session_id: sessionId })

@@ -1,29 +1,29 @@
-// Налаштування цього пристрою: тема, розмір тексту, Enter, хід роботи, підписи під відповідями.
-// Лежать у localStorage: на телефоні й на Mac можна мати різні. Першу тему ставить public/theme.js.
+// Settings of this device: theme, text size, Enter, activity, labels under replies.
+// They live in localStorage: the phone and the Mac can have different ones. public/theme.js sets the first theme.
 import { useSyncExternalStore } from 'react'
 
 export type Theme = 'system' | 'light' | 'dark'
 
 export type DevicePrefs = {
   theme: Theme
-  /** Індекс у TEXT_SIZES. */
+  /** Index into TEXT_SIZES. */
   textSize: number
-  /** Enter надсилає (на комп'ютері). Вимкнено — надсилає ⌘/Ctrl+Enter. */
+  /** Enter sends (on a computer). Turned off — ⌘/Ctrl+Enter sends. */
   enterSends: boolean
-  /** Хід роботи Hermes розгорнутий і після завершення. */
+  /** Hermes activity stays expanded after completion too. */
   expandActivity: boolean
-  /** Модель і токени під відповідями. */
+  /** Model and tokens under replies. */
   showMeta: boolean
-  /** Мова інтерфейсу: auto = мова браузера. */
+  /** Interface language: auto = the browser's language. */
   lang: 'auto' | 'uk' | 'en'
 }
 
 export const TEXT_SIZES = [
-  { scale: 0.9375, label: 'Менший' },
-  { scale: 1, label: 'Звичайний' },
-  { scale: 1.0625, label: 'Більший' },
-  { scale: 1.125, label: 'Великий' },
-  { scale: 1.1875, label: 'Найбільший' },
+  { scale: 0.9375, label: 'Smaller' },
+  { scale: 1, label: 'Default' },
+  { scale: 1.0625, label: 'Larger' },
+  { scale: 1.125, label: 'Big' },
+  { scale: 1.1875, label: 'Largest' },
 ]
 
 const KEY = 'chat:prefs'
@@ -39,15 +39,16 @@ function load(): DevicePrefs {
 
 let current = load()
 const listeners = new Set<() => void>()
-const mq = window.matchMedia('(prefers-color-scheme: dark)')
+// Guarded so the module stays importable outside a browser (tests, SSR); in the browser this is always set.
+const mq = typeof window !== 'undefined' ? window.matchMedia('(prefers-color-scheme: dark)') : null
 
 export const getPrefs = () => current
 
 export function isDark(p: DevicePrefs = current) {
-  return p.theme === 'dark' || (p.theme === 'system' && mq.matches)
+  return p.theme === 'dark' || (p.theme === 'system' && !!mq?.matches)
 }
 
-/** Застосувати тему й розмір тексту до сторінки. */
+/** Apply the theme and text size to the page. */
 function apply() {
   const dark = isDark()
   const root = document.documentElement
@@ -62,13 +63,13 @@ export function setPrefs(patch: Partial<DevicePrefs>) {
   try {
     localStorage.setItem(KEY, JSON.stringify(current))
   } catch {
-    /* приватний режим: діє до перезавантаження */
+    /* private mode: lasts until a reload */
   }
   apply()
   for (const l of listeners) l()
 }
 
-mq.addEventListener('change', () => {
+mq?.addEventListener('change', () => {
   if (current.theme !== 'system') return
   apply()
   for (const l of listeners) l()
@@ -79,7 +80,7 @@ const subscribe = (l: () => void) => {
   return () => listeners.delete(l)
 }
 
-/** Підписка на зміни налаштувань (використовує i18n для реагування на зміну мови). */
+/** Subscription to settings changes (used by i18n to react to a language change). */
 export const subscribePrefs = subscribe
 
 export const usePrefs = () => useSyncExternalStore(subscribe, getPrefs)

@@ -19,14 +19,14 @@ type Props = {
   back: () => void
   sidebarOpen: boolean
   openSidebar: () => void
-  /** Лічильник змін у сховищі (подія від сервера): перезавантажити поточний екран. */
+  /** Change counter in the vault (server event): reload the current screen. */
   version: number
   discuss: (note: KbNoteFull) => void
 }
 
-const size = (n: number) => (n < 1024 ? `${n} ${t('Б')}` : n < 1024 * 1024 ? `${Math.round(n / 1024)} ${t('КБ')}` : `${(n / 1024 / 1024).toFixed(1)} ${t('МБ')}`)
+const size = (n: number) => (n < 1024 ? `${n} ${t('B')}` : n < 1024 * 1024 ? `${Math.round(n / 1024)} ${t('KB')}` : `${(n / 1024 / 1024).toFixed(1)} ${t('MB')}`)
 
-// ---------- Нотатка ----------
+// ---------- Note ----------
 
 const NoteMarkdown = memo(function NoteMarkdown({ note, open }: { note: KbNoteFull; open: (path: string) => void }) {
   const text = useMemo(() => obsidianToMarkdown(note.body, note.links), [note.body, note.links])
@@ -36,7 +36,7 @@ const NoteMarkdown = memo(function NoteMarkdown({ note, open }: { note: KbNoteFu
         if (href?.startsWith('kb:')) {
           const target = decodeURIComponent(href.slice(3))
           const path = note.links[target]
-          if (!path) return <span className="kb-unresolved" title={t('Такої нотатки ще немає')}>{children}</span>
+          if (!path) return <span className="kb-unresolved" title={t('This note does not exist yet')}>{children}</span>
           return (
             <a
               href={notePath(path)}
@@ -60,8 +60,8 @@ const NoteMarkdown = memo(function NoteMarkdown({ note, open }: { note: KbNoteFu
         return (
           <div className="code-block">
             <div className="code-head">
-              <span>{t('код')}</span>
-              <CopyButton text={String((children as { props?: { children?: unknown } })?.props?.children ?? '')} label={t('Копіювати код')} />
+              <span>{t('code')}</span>
+              <CopyButton text={String((children as { props?: { children?: unknown } })?.props?.children ?? '')} label={t('Copy code')} />
             </div>
             <pre>{children}</pre>
           </div>
@@ -154,13 +154,13 @@ function NotePage({ path, go, back, sidebarOpen, openSidebar, version, discuss }
   return (
     <>
       <TopBar
-        title={t('База знань')}
+        title={t('Knowledge base')}
         back={back}
         sidebarOpen={sidebarOpen}
         openSidebar={openSidebar}
         right={
           <div className="kb-top-actions">
-            <button type="button" className="icon-btn m-menu-btn" aria-label={t('Граф')} title={t('Граф зв’язків')} onClick={() => go({ kind: 'graph', focus: path })}>
+            <button type="button" className="icon-btn m-menu-btn" aria-label={t('Graph')} title={t('Link graph')} onClick={() => go({ kind: 'graph', focus: path })}>
               <Network size={19} />
             </button>
           </div>
@@ -188,19 +188,19 @@ function NotePage({ path, go, back, sidebarOpen, openSidebar, version, discuss }
               )}
               <h1 className="kb-title">{note.title}</h1>
               <div className="kb-meta">
-                {t('Змінено {when} · {size}', { when: relative(note.mtime), size: size(note.size) })}
-                {updated && <span className="kb-updated">{t('щойно оновлено')}</span>}
+                {t('Updated {when} · {size}', { when: relative(note.mtime), size: size(note.size) })}
+                {updated && <span className="kb-updated">{t('just updated')}</span>}
               </div>
               <button type="button" className="kb-discuss" onClick={() => discuss(note)}>
-                <MessageSquarePlus size={17} /> {t('Обговорити з Hermes')}
+                <MessageSquarePlus size={17} /> {t('Discuss with Hermes')}
               </button>
               {note.frontmatter && <Properties fm={note.frontmatter} />}
               <NoteMarkdown note={note} open={open} />
               <section className="kb-backlinks">
                 <h2>
-                  {t('Посилаються сюди ')}<span>{note.backlinks.length}</span>
+                  {t('Linked from ')}<span>{note.backlinks.length}</span>
                 </h2>
-                {note.backlinks.length === 0 && <p className="muted">{t('Поки що жодна нотатка не посилається на цю.')}</p>}
+                {note.backlinks.length === 0 && <p className="muted">{t('No note links to this one yet.')}</p>}
                 {note.backlinks.map((b) => (
                   <button key={b.path} type="button" className="kb-backlink" onClick={() => open(b.path)}>
                     <span className="kb-backlink-title">
@@ -218,7 +218,7 @@ function NotePage({ path, go, back, sidebarOpen, openSidebar, version, discuss }
   )
 }
 
-// ---------- Головна ----------
+// ---------- Home ----------
 
 type Tree = { name: string; path: string; folders: Tree[]; notes: KbNote[]; count: number }
 
@@ -294,7 +294,7 @@ function Home({ go, sidebarOpen, openSidebar, version }: Props) {
   useEffect(() => {
     const q = query.trim()
     if (!q) return setResults(null)
-    // Відповідь на старий запит (людина вже дописала чи стерла) відкидаємо.
+    // Discard a response to a stale request (the person has already typed more or erased).
     let alive = true
     const t = setTimeout(() => {
       kb.search(q)
@@ -313,11 +313,11 @@ function Home({ go, sidebarOpen, openSidebar, version }: Props) {
   return (
     <>
       <TopBar
-        title={t('База знань')}
+        title={t('Knowledge base')}
         sidebarOpen={sidebarOpen}
         openSidebar={openSidebar}
         right={
-          <button type="button" className="icon-btn m-menu-btn" aria-label={t('Граф')} title={t('Граф зв’язків')} onClick={() => go({ kind: 'graph' })}>
+          <button type="button" className="icon-btn m-menu-btn" aria-label={t('Graph')} title={t('Link graph')} onClick={() => go({ kind: 'graph' })}>
             <Network size={19} />
           </button>
         }
@@ -325,20 +325,20 @@ function Home({ go, sidebarOpen, openSidebar, version }: Props) {
       <div className="jobs-scroll">
         <div className="jobs-inner kb-home">
           <div className="jobs-hero">
-            <h1>{t('База знань')}</h1>
+            <h1>{t('Knowledge base')}</h1>
             <p>
               {index
-                ? t('{name} · {n} нотаток. Hermes пише сюди сам, усе оновлюється наживо.', { name: index.name, n: index.list.length })
-                : t('Завантажую сховище…')}
+                ? t('{name} · {n} notes. Hermes writes here on its own; everything updates live.', { name: index.name, n: index.list.length })
+                : t('Loading vault…')}
             </p>
           </div>
           {error && <div className="msg-error">{error}</div>}
-          {index && !index.available && <div className="msg-error">{t('Сховище Obsidian не знайдено на сервері.')}</div>}
+          {index && !index.available && <div className="msg-error">{t('Obsidian vault not found on the server.')}</div>}
           <div className="kb-search">
             <Search size={18} />
-            <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t('Пошук у нотатках')} enterKeyHint="search" />
+            <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t('Search notes')} enterKeyHint="search" />
             {query && (
-              <button type="button" className="icon-btn" aria-label={t('Очистити')} onClick={() => setQuery('')}>
+              <button type="button" className="icon-btn" aria-label={t('Clear')} onClick={() => setQuery('')}>
                 <X size={16} />
               </button>
             )}
@@ -346,11 +346,11 @@ function Home({ go, sidebarOpen, openSidebar, version }: Props) {
 
           {results ? (
             <section className="jobs-section">
-              <h2>{results.length ? t('Знайдено {n}', { n: results.length }) : t('Нічого не знайдено')}</h2>
+              <h2>{results.length ? t('Found {n}', { n: results.length }) : t('Nothing found')}</h2>
               <div className="kb-cards">
                 {results.map((r) => (
                   <button key={r.path} type="button" className="kb-card" onClick={() => open(r.path)}>
-                    <span className="kb-card-folder">{r.folder || t('Корінь')}</span>
+                    <span className="kb-card-folder">{r.folder || t('Root')}</span>
                     <span className="kb-card-title">{r.title}</span>
                     <span className="kb-card-snippet">{plainSnippet(r.snippet)}</span>
                   </button>
@@ -361,12 +361,12 @@ function Home({ go, sidebarOpen, openSidebar, version }: Props) {
             index && (
               <>
                 <section className="jobs-section">
-                  <h2>{t('Нещодавно змінені')}</h2>
+                  <h2>{t('Recently updated')}</h2>
                   <div className="kb-cards">
                     {recent.map((n) => (
                       <button key={n.path} type="button" className="kb-card" onClick={() => open(n.path)}>
                         <span className="kb-card-folder">
-                          {n.folder || t('Корінь')} · {relative(n.mtime)}
+                          {n.folder || t('Root')} · {relative(n.mtime)}
                         </span>
                         <span className="kb-card-title">{n.title}</span>
                       </button>
@@ -374,7 +374,7 @@ function Home({ go, sidebarOpen, openSidebar, version }: Props) {
                   </div>
                 </section>
                 <section className="jobs-section">
-                  <h2>{t('Папки')}</h2>
+                  <h2>{t('Folders')}</h2>
                   <div className="kb-tree">{tree && <FolderNode t={tree} depth={0} open={open} />}</div>
                 </section>
               </>
@@ -385,17 +385,17 @@ function Home({ go, sidebarOpen, openSidebar, version }: Props) {
               <div className="jobs-empty-icon">
                 <BookOpen size={30} />
               </div>
-              <p>{t('Сховище порожнє. Попроси Hermes зберегти щось в Obsidian.')}</p>
+              <p>{t('The vault is empty. Ask Hermes to save something to Obsidian.')}</p>
             </div>
           )}
-          <p className="kb-foot">{t('Останнє оновлення сторінки: {date}', { date: formatDate(new Date()) })}</p>
+          <p className="kb-foot">{t('Page last updated: {date}', { date: formatDate(new Date()) })}</p>
         </div>
       </div>
     </>
   )
 }
 
-// ---------- Граф ----------
+// ---------- Graph ----------
 
 function GraphPage({ go, back, sidebarOpen, openSidebar, route, version }: Props) {
   const [data, setData] = useState<{ nodes: { id: string; title: string; folder: string }[]; edges: [string, string][] } | null>(null)
@@ -406,7 +406,7 @@ function GraphPage({ go, back, sidebarOpen, openSidebar, route, version }: Props
       .then((d) => {
         if (!alive) return
         setError('')
-        // Те саме сховище без змін у зв'язках — не перебудовуємо граф, щоб він не стрибав.
+        // Same vault with no changes in links — don't rebuild the graph so it doesn't jump.
         setData((prev) => (prev && JSON.stringify(prev) === JSON.stringify(d) ? prev : d))
       })
       .catch((e: Error) => alive && setError(e.message))
@@ -417,12 +417,12 @@ function GraphPage({ go, back, sidebarOpen, openSidebar, route, version }: Props
   const open = useCallback((p: string) => go({ kind: 'note', path: p }), [go])
   return (
     <>
-      <TopBar title={t('Граф зв’язків')} back={back} sidebarOpen={sidebarOpen} openSidebar={openSidebar} />
+      <TopBar title={t('Link graph')} back={back} sidebarOpen={sidebarOpen} openSidebar={openSidebar} />
       {data ? (
         <KbGraph nodes={data.nodes} edges={data.edges} focus={route.kind === 'graph' ? route.focus : null} onOpen={open} />
       ) : error ? (
         <div className="jobs-empty">
-          <p>{t('Не вдалося завантажити граф: {error}', { error })}</p>
+          <p>{t('Failed to load graph: {error}', { error })}</p>
         </div>
       ) : (
         <div className="jobs-loading">

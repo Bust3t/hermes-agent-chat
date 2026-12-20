@@ -1,4 +1,4 @@
-// Вхід і безпека: пароль, ключі доступу (passkeys), сесії на пристроях.
+// Sign-in and security: password, access keys (passkeys), sessions on devices.
 import type { AuthenticationResponseJSON, RegistrationResponseJSON } from '@simplewebauthn/server'
 import { type PasskeyRow, deleteLoginSession, deleteOtherLoginSessions, deletePasskey, listLoginSessions, listPasskeys, renamePasskey, setSetting } from '../db.ts'
 import { type Ctx, HttpError, readJson, send } from '../http.ts'
@@ -6,7 +6,7 @@ import { PasskeyError, loginOptions, loginVerify, passwordLoginAllowed, register
 import { VAULT_ENABLED } from '../vault.ts'
 import { LOGOUT_COOKIE, checkAttempts, loadConfig, loginCookie, recordFailure, recordSuccess, same, sessionId } from '../session.ts'
 
-/** Помилки ключів — це 400 з поясненням, а не 500. */
+/** Passkey errors are a 400 with an explanation, not a 500. */
 async function passkeyErrors<T>(fn: () => Promise<T>, prefix: string): Promise<T> {
   try {
     return await fn()
@@ -17,16 +17,16 @@ async function passkeyErrors<T>(fn: () => Promise<T>, prefix: string): Promise<T
   }
 }
 
-/** Маршрути, що працюють без входу. */
+/** Routes that work without signing in. */
 export async function loginRoutes({ req, res, path, method }: Ctx): Promise<boolean> {
   if (path === '/api/login' && method === 'POST') {
     checkAttempts(req, true)
     const { username, password } = await readJson<{ username?: string; password?: string }>(req)
     const cfg = loadConfig()
-    if (!passwordLoginAllowed() && !cfg.allowPassword) throw new HttpError(403, 'Вхід за паролем вимкнено. Увійди з ключем.')
+    if (!passwordLoginAllowed() && !cfg.allowPassword) throw new HttpError(403, 'Password sign-in is disabled. Sign in with a passkey.')
     if (!same(String(username ?? '').trim(), cfg.username) || !same(String(password ?? ''), cfg.password)) {
       recordFailure(req, true)
-      throw new HttpError(401, 'Неправильний логін або пароль')
+      throw new HttpError(401, 'Wrong username or password')
     }
     recordSuccess(req)
     return send(res, 200, { ok: true }, { 'Set-Cookie': loginCookie(req) })
@@ -37,14 +37,14 @@ export async function loginRoutes({ req, res, path, method }: Ctx): Promise<bool
   if (path === '/api/auth/passkey/options' && method === 'POST') {
     checkAttempts(req)
     const b = await readJson<{ autofill?: boolean }>(req)
-    return send(res, 200, await passkeyErrors(() => loginOptions(req, Boolean(b.autofill)), 'Ключ не підійшов'))
+    return send(res, 200, await passkeyErrors(() => loginOptions(req, Boolean(b.autofill)), 'Passkey did not work'))
   }
   if (path === '/api/auth/passkey/login' && method === 'POST') {
     checkAttempts(req)
     const b = await readJson<{ challengeId?: string; response?: AuthenticationResponseJSON }>(req)
-    if (!b.response) throw new HttpError(400, 'Немає відповіді ключа')
+    if (!b.response) throw new HttpError(400, 'No passkey response')
     try {
-      await passkeyErrors(() => loginVerify(b.challengeId, b.response!), 'Ключ не підійшов')
+      await passkeyErrors(() => loginVerify(b.challengeId, b.response!), 'Passkey did not work')
     } catch (err) {
       recordFailure(req)
       throw err
@@ -62,7 +62,7 @@ export async function loginRoutes({ req, res, path, method }: Ctx): Promise<bool
 
 const pub = (k: PasskeyRow) => ({ id: k.id, name: k.name, kind: k.kind, backedUp: k.backedUp, createdAt: k.createdAt, lastUsedAt: k.lastUsedAt })
 
-/** «Вхід і безпека» в налаштуваннях: ключі, сесії, вхід за паролем. Лише після входу. */
+/** "Sign-in and security" in settings: passkeys, sessions, password sign-in. Only when signed in. */
 export async function accountRoutes({ req, res, path, method }: Ctx): Promise<boolean> {
   if (path === '/api/me') return send(res, 200, { username: loadConfig().username, kb: VAULT_ENABLED })
   if (!path.startsWith('/api/auth/')) return false
@@ -76,12 +76,12 @@ export async function accountRoutes({ req, res, path, method }: Ctx): Promise<bo
   if (path === '/api/auth/passkeys/options' && method === 'POST') {
     const b = await readJson<{ kind?: string }>(req)
     const kind = b.kind === 'security-key' ? 'security-key' : 'device'
-    return send(res, 200, await passkeyErrors(() => registrationOptions(req, loadConfig().username, kind), 'Не вдалося'))
+    return send(res, 200, await passkeyErrors(() => registrationOptions(req, loadConfig().username, kind), 'Failed'))
   }
   if (path === '/api/auth/passkeys' && method === 'POST') {
     const b = await readJson<{ challengeId?: string; response?: RegistrationResponseJSON; name?: string }>(req)
-    if (!b.response) throw new HttpError(400, 'Немає відповіді ключа')
-    await passkeyErrors(() => registerVerify(req, b.challengeId, b.response!, b.name), 'Не вдалося')
+    if (!b.response) throw new HttpError(400, 'No passkey response')
+    await passkeyErrors(() => registerVerify(req, b.challengeId, b.response!, b.name), 'Failed')
     return send(res, 200, security())
   }
   const k = path.match(/^\/api\/auth\/passkeys\/([\w-]+)$/)
@@ -92,11 +92,11 @@ export async function accountRoutes({ req, res, path, method }: Ctx): Promise<bo
   }
   if (k && method === 'DELETE') {
     deletePasskey(k[1]!)
-    // Без жодного ключа «лише ключі» не має сенсу: повертаємо вхід за паролем, щоб не замкнутись.
+    // With no passkeys at all, "passkeys only" makes no sense: turn password sign-in back on so we don't lock ourselves out.
     if (!listPasskeys().length) setSetting('password_login', 'on')
     return send(res, 200, security())
   }
-  // Вийти на всіх інших пристроях: лишається тільки поточна сесія.
+  // Sign out on every other device: only the current session stays.
   if (path === '/api/auth/sessions/revoke-others' && method === 'POST') {
     if (sid) deleteOtherLoginSessions(sid)
     return send(res, 200, security())
@@ -109,7 +109,7 @@ export async function accountRoutes({ req, res, path, method }: Ctx): Promise<bo
   }
   if (path === '/api/auth/password-login' && method === 'POST') {
     const b = await readJson<{ enabled?: boolean }>(req)
-    if (b.enabled === false && !listPasskeys().length) throw new HttpError(400, 'Спершу додай хоча б один ключ')
+    if (b.enabled === false && !listPasskeys().length) throw new HttpError(400, 'Add at least one passkey first')
     setSetting('password_login', b.enabled === false ? 'off' : 'on')
     return send(res, 200, security())
   }

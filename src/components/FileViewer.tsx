@@ -1,5 +1,5 @@
-// Переглядач файлів поверх чату: PDF, картинки, текст. Закривається хрестиком, Escape і жестом «назад»,
-// тож у застосунку на телефоні файл більше не відкривається замість чату без шляху назад.
+// File viewer over the chat: PDF, images, text. Closes with the cross, Escape and the "back" gesture,
+// so in the phone app a file no longer opens instead of the chat with no way back.
 import { Download, Loader2, X } from 'lucide-react'
 import { Suspense, lazy, useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
@@ -10,17 +10,17 @@ import { type ViewFile, viewKind } from '../viewer.ts'
 import { Markdown } from './Markdown.tsx'
 import { useEscapeLayer } from './ui/layers.ts'
 
-/** PDF.js важить ~1,5 МБ: вантажимо, лише коли відкривають PDF. */
+/** PDF.js weighs ~1.5 MB: load it only when a PDF is opened. */
 const PdfView = lazy(() => import('./PdfView.tsx'))
 
-/** Смужка «скільки вже завантажено»: щоб було видно, що файл іде, а не все зависло. */
-export function Progress({ loaded, total, label = t('Завантажую') }: { loaded: number; total: number; label?: string }) {
+/** "How much is loaded" bar: so it is visible the file is coming, not everything is stuck. */
+export function Progress({ loaded, total, label = t('Loading') }: { loaded: number; total: number; label?: string }) {
   const pct = total > 0 ? Math.min(100, Math.round((loaded / total) * 100)) : null
   return (
     <div className="viewer-progress" role="progressbar" aria-valuenow={pct ?? undefined} aria-valuemin={0} aria-valuemax={100}>
       <div className="viewer-progress-text">
         <Loader2 size={16} className="spin" />
-        {label} {total > 0 ? t('{loaded} з {total}', { loaded: formatSize(loaded), total: formatSize(total) }) : loaded ? formatSize(loaded) : '…'}
+        {label} {total > 0 ? t('{loaded} of {total}', { loaded: formatSize(loaded), total: formatSize(total) }) : loaded ? formatSize(loaded) : '…'}
       </div>
       <div className="viewer-progress-bar">
         <span style={pct === null ? undefined : { width: `${pct}%` }} className={pct === null ? 'is-indeterminate' : ''} />
@@ -29,10 +29,10 @@ export function Progress({ loaded, total, label = t('Завантажую') }: {
   )
 }
 
-/** Завантажити файл цілком, повідомляючи про прогрес (Content-Length — з відповіді сервера). */
+/** Download the whole file, reporting progress (Content-Length from the server response). */
 async function fetchBlob(url: string, signal: AbortSignal, onProgress: (loaded: number, total: number) => void): Promise<Blob> {
   const res = await fetch(url, { signal, credentials: 'same-origin' })
-  if (!res.ok) throw new Error(res.status === 410 ? t('Файл переміщено або видалено з сервера') : t('Сервер відповів {status}', { status: res.status }))
+  if (!res.ok) throw new Error(res.status === 410 ? t('File moved or deleted from the server') : t('Server responded {status}', { status: res.status }))
   const total = Number(res.headers.get('content-length')) || 0
   if (!res.body) return res.blob()
   const reader = res.body.getReader()
@@ -48,7 +48,7 @@ async function fetchBlob(url: string, signal: AbortSignal, onProgress: (loaded: 
   return new Blob(chunks as BlobPart[], { type: res.headers.get('content-type') ?? '' })
 }
 
-/** Картинка чи текст: вантажимо з прогресом, потім показуємо. */
+/** Image or text: load with progress, then show. */
 function BlobView({ file, kind }: { file: ViewFile; kind: 'image' | 'text' }) {
   const [progress, setProgress] = useState({ loaded: 0, total: file.size })
   const [src, setSrc] = useState<string | null>(null)
@@ -94,7 +94,7 @@ export function FileViewer({ file, onClose }: { file: ViewFile; onClose: () => v
   close.current = onClose
   useEscapeLayer(onClose)
 
-  // Свій запис в історії: жест «назад» на телефоні закриває переглядач, а не застосунок. Один раз на відкриття.
+  // Its own history entry: the "back" gesture on the phone closes the viewer, not the app. Once per opening.
   useEffect(() => {
     history.pushState({ ...(history.state as object | null), viewer: true }, '')
     const onPop = () => {
@@ -114,26 +114,26 @@ export function FileViewer({ file, onClose }: { file: ViewFile; onClose: () => v
   return createPortal(
     <div className="viewer" role="dialog" aria-modal="true" aria-label={file.name}>
       <header className="viewer-head">
-        <button type="button" className="icon-btn" onClick={onClose} aria-label={t('Закрити')}>
+        <button type="button" className="icon-btn" onClick={onClose} aria-label={t('Close')}>
           <X size={22} />
         </button>
         <span className="viewer-title">
           <b>{file.name}</b>
           <small>{formatSize(file.size)}</small>
         </span>
-        <a className="icon-btn" href={download} download={file.name} aria-label={t('Завантажити')} title={t('Завантажити')}>
+        <a className="icon-btn" href={download} download={file.name} aria-label={t('Download')} title={t('Download')}>
           <Download size={20} />
         </a>
       </header>
       <div className="viewer-body">
         {kind === 'pdf' ? (
-          <Suspense fallback={<Progress loaded={0} total={0} label={t('Відкриваю переглядач')} />}>
+          <Suspense fallback={<Progress loaded={0} total={0} label={t('Opening viewer')} />}>
             <PdfView file={file} />
           </Suspense>
         ) : kind ? (
           <BlobView file={file} kind={kind} />
         ) : (
-          <div className="viewer-message">{t('Цей файл не відкривається в браузері. Завантаж його кнопкою вгорі.')}</div>
+          <div className="viewer-message">{t('This file cannot be opened in the browser. Download it with the button above.')}</div>
         )}
       </div>
     </div>,
@@ -141,7 +141,7 @@ export function FileViewer({ file, onClose }: { file: ViewFile; onClose: () => v
   )
 }
 
-/** Слухає «відкрити файл» з будь-якого місця (картки вкладень) і показує переглядач. */
+/** Listens for "open file" from anywhere (attachment cards) and shows the viewer. */
 export function FileViewerHost() {
   const [file, setFile] = useState<ViewFile | null>(null)
   useEffect(() => on('file', setFile), [])

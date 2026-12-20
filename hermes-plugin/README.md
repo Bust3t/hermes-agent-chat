@@ -1,62 +1,42 @@
 # Hermes plugin «webchat»
 
-*English summary.* Makes Hermes Chat a delivery target in Hermes, like Telegram: scheduled-task results and the
-`send_message` tool arrive in the chat as messages with a push notification. Conversations themselves use the
-native gateway protocol and do not need this plugin. The plugin also adds a short system-prompt section to `cli`
-sessions (the chat creates its sessions as `cli`): offer a few concrete options through the `clarify` tool, which the
-chat shows as buttons, instead of listing them in prose.
+Makes the web chat a Hermes delivery address, like Telegram. Send-only: results of scheduled jobs
+and the `send_message` tool arrive in the chat as messages with a push. Conversations go separately, over the native protocol.
 
-```sh
-npm run setup:hermes        # from the chat directory; the chat must have started once (it creates the hook key)
-hermes gateway restart
-hermes send -t webchat:Test "hello"
-```
+The plugin also adds a short section to the system prompt of `cli` sessions (the chat creates its sessions exactly that way):
+when a choice between several options is needed, Hermes asks with the `clarify` tool, and the chat shows the options as buttons
+with a field for your own answer. The section takes effect from the next new session.
 
-Channels: `webchat:<chat id>` — a specific conversation (this is how tasks created from a chat are linked),
-`webchat:<name>` — a chat with that title (created on demand), `webchat` — the default chat. Settings live in
-`config.json` next to `adapter.py` (written by the installer) or `WEBCHAT_*` variables in `~/.hermes/.env`.
+## Installation
 
----
-
-# Плагін Hermes «webchat»
-
-Робить веб-чат адресою доставки Hermes, як Telegram. Лише надсилання: результати задач за розкладом
-і інструмент `send_message` приходять у чат повідомленнями з пушем. Розмови йдуть окремо, рідним протоколом.
-
-Ще плагін додає в системну підказку сесій `cli` (чат створює свої сесії саме так) короткий розділ: коли треба
-вибрати з кількох варіантів, Hermes питає інструментом `clarify`, і чат показує варіанти кнопками з полем для
-своєї відповіді. Розділ діє з наступної нової сесії.
-
-## Встановлення
-
-З теки чату (чат має бути хоч раз запущений — він створює ключ хука):
+From the chat directory (the chat must have run at least once — it creates the hook token):
 
 ```sh
 npm run setup:hermes
-hermes gateway restart      # щоб gateway підключив адаптер; без цього працює окремий відправник
-hermes send -t webchat:Тест "привіт"
+hermes gateway restart      # so the gateway picks up the adapter; without it a separate sender works
+hermes send -t webchat:Test "hello"
 ```
 
-Скрипт `scripts/install-hermes-plugin.sh` копіює цю теку в `$HERMES_HOME/plugins/webchat`, пише поруч
-`config.json` і вмикає плагін (`hermes plugins enable webchat`). Повторний запуск оновлює плагін.
+The script `scripts/install-hermes-plugin.sh` copies this directory into `$HERMES_HOME/plugins/webchat`, writes
+`config.json` next to it and enables the plugin (`hermes plugins enable webchat`). Re-running updates the plugin.
 
-## Як працює
+## How it works
 
-- Hermes викликає адаптер (або `standalone_sender_fn`, коли задача виконується поза gateway).
-- Адаптер шле `POST <url>` з ключем із `token_file`. За замовчуванням `url` — `http://127.0.0.1:<PORT>/api/hooks/hermes`;
-  якщо чат стоїть за роутером (`ROUTER_URL` у `.env` чату), запит іде через роутер із заголовком `Host` чату.
-- Канал: `webchat` — чат «Розклад», `webchat:<назва>` — чат із такою назвою (створюється сам),
-  `webchat:<id чату>` — конкретна розмова (так прив'язуються задачі, створені з розмови).
-- Заголовок задачі (`Cronjob Response: …`) чат перетворює на заголовок «Назва задачі ›».
-- Файли (`MEDIA:` у тексті або окремими викликами) стають вкладеннями; великі не копіюються.
+- Hermes calls the adapter (or `standalone_sender_fn` when the job runs outside the gateway).
+- The adapter sends `POST <url>` with the token from `token_file`. By default `url` is `http://127.0.0.1:<PORT>/api/hooks/hermes`;
+  if the chat sits behind a router (`ROUTER_URL` in the chat `.env`), the request goes through the router with the chat's `Host` header.
+- Channel: `webchat` — the "Schedule" chat, `webchat:<name>` — a chat with that name (created on demand),
+  `webchat:<chat id>` — a specific conversation (that is how jobs created from a conversation get linked).
+- The job header (`Cronjob Response: …`) is turned by the chat into a "Job name ›" header.
+- Files (`MEDIA:` in the text or separate calls) become attachments; large ones are not copied.
 
-## Налаштування
+## Settings
 
-`config.json` поруч з `adapter.py` (його пише скрипт встановлення):
+`config.json` next to `adapter.py` (written by the install script):
 
 ```json
-{ "url": "http://127.0.0.1:5190/api/hooks/hermes", "host": "", "token_file": "/шлях/до/чату/data/.hermes-hook-token", "home": "schedule" }
+{ "url": "http://127.0.0.1:5190/api/hooks/hermes", "host": "", "token_file": "/path/to/chat/data/.hermes-hook-token", "home": "schedule" }
 ```
 
-Змінні `WEBCHAT_URL`, `WEBCHAT_HOST`, `WEBCHAT_TOKEN_FILE`, `WEBCHAT_HOME_CHANNEL` у `~/.hermes/.env`,
-якщо задані, мають перевагу над `config.json`.
+The variables `WEBCHAT_URL`, `WEBCHAT_HOST`, `WEBCHAT_TOKEN_FILE`, `WEBCHAT_HOME_CHANNEL` in `~/.hermes/.env`,
+if set, take precedence over `config.json`.

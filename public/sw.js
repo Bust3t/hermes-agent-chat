@@ -1,4 +1,4 @@
-// Service worker чату: лише пуші й кліки по сповіщеннях. Сторінки не кешує.
+// Chat service worker: push and notification clicks only. Does not cache pages.
 self.addEventListener('install', () => self.skipWaiting())
 self.addEventListener('activate', (e) => e.waitUntil(self.clients.claim()))
 
@@ -19,7 +19,7 @@ self.addEventListener('push', (event) => {
     actions: p.actions || [],
     data: { url: p.url || '/', ...p.data },
   }
-  // Значок на іконці застосунку: скільки непрочитаного (сервер рахує). Відкритий застосунок оновить його сам.
+  // App icon badge: the unread count (the server counts it). An open app updates it itself.
   const badge = typeof p.badge === 'number' && self.navigator.setAppBadge ? self.navigator.setAppBadge(p.badge).catch(() => {}) : null
   event.waitUntil(Promise.all([self.registration.showNotification(p.title || 'Hermes', options), badge]))
 })
@@ -42,7 +42,7 @@ self.addEventListener('notificationclick', (event) => {
   n.close()
   event.waitUntil(
     (async () => {
-      // «Дозволити» / «Відхилити» прямо зі сповіщення (на Mac і Android; iPhone кнопок не показує).
+      // "Allow" / "Deny" straight from the notification (on Mac and Android; iPhone shows no buttons).
       if (event.action && d.messageId && d.promptId) {
         try {
           const res = await fetch(`/api/messages/${d.messageId}/approval`, {
@@ -53,7 +53,7 @@ self.addEventListener('notificationclick', (event) => {
           })
           if (res.ok) return
         } catch {
-          /* відкриємо чат нижче */
+          /* we'll open the chat below */
         }
       }
       await openUrl(d.url || '/')

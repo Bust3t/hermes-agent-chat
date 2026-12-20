@@ -88,8 +88,8 @@ npm run doctor
 ```
 
 Fix every line marked `✗`, then run it again. Lines marked `⚠` are optional; they are handled in the next steps.
-`doctor` prints in Ukrainian. If you just turned the API server on in step 2, one `✗` is expected until the
-restart in step 9: `API-сервер не відповідає` (the API server does not respond). Everything else must pass.
+`doctor` prints in English. If you just turned the API server on in step 2, one `✗` is expected until the
+restart in step 9: `API server is not responding`. Everything else must pass.
 
 ### 6. Start the chat
 

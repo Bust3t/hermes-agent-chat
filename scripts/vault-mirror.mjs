@@ -1,10 +1,10 @@
-// Дзеркало Obsidian-сховища Hermes (iCloud Drive) у chat/data/vault/<назва сховища>.
+// Mirror of Hermes' Obsidian vault (iCloud Drive) into chat/data/vault/<vault name>.
 //
-// Навіщо: сервер чату запускає роутер, і macOS не пускає цей процес в iCloud Drive. Ця служба
-// стартує через osascript (як gateway Hermes), тому має доступ, і копіює нотатки туди, де їх читає чат.
-// Копія лише в один бік: з iCloud у чат. Видалені в сховищі файли зникають і з копії.
+// Why: the router runs the chat server, and macOS does not let this process into iCloud Drive. This service
+// starts via osascript (like the Hermes gateway), so it has access, and copies the notes to where the chat reads them.
+// The copy is one-way only: from iCloud into the chat. Files deleted in the vault disappear from the copy too.
 //
-// Запуск: launchd-агент із scripts/install-vault-mirror.sh (лише macOS). Сховище — VAULT_PATH із .env чату.
+// Run: a launchd agent from scripts/install-vault-mirror.sh (macOS only). The vault is VAULT_PATH from the chat .env.
 import { existsSync, watch } from 'node:fs'
 import { copyFile, mkdir, readdir, rm, stat, utimes, writeFile } from 'node:fs/promises'
 import { homedir } from 'node:os'
@@ -14,7 +14,7 @@ const HERE = dirname(new URL(import.meta.url).pathname)
 const DATA = process.env.DATA_DIR ?? join(HERE, '..', 'data')
 
 if (!process.env.VAULT_PATH?.trim()) {
-  console.error('VAULT_PATH не задано в .env чату: дзеркалити нічого')
+  console.error('VAULT_PATH is not set in the chat .env: nothing to mirror')
   process.exit(1)
 }
 const SRC = resolve(process.env.VAULT_PATH.trim().replace(/^~(?=$|\/)/, homedir()))
@@ -42,7 +42,7 @@ async function list(root) {
           const st = await stat(full)
           out.set(relative(root, full).split(sep).join('/'), { mtime: st.mtimeMs, size: st.size })
         } catch {
-          /* файл зник між readdir і stat */
+          /* the file vanished between readdir and stat */
         }
       }
     }
@@ -54,7 +54,7 @@ async function list(root) {
 let running = null
 let again = false
 
-/** Звірити копію з джерелом: скопіювати нові й змінені файли, прибрати видалені. */
+/** Reconcile the copy with the source: copy new and changed files, remove deleted ones. */
 async function sync(reason) {
   if (running) {
     again = true
@@ -63,8 +63,8 @@ async function sync(reason) {
   running = (async () => {
     const [src, dst] = await Promise.all([list(SRC), list(DEST)])
     if (src.size === 0 && dst.size > 0) {
-      // Порожнє джерело — найімовірніше, iCloud ще не підтягнувся. Копію не чіпаємо.
-      log(`джерело порожнє, пропускаю (${reason})`)
+      // An empty source most likely means iCloud hasn't synced yet. We leave the copy alone.
+      log(`source is empty, skipping (${reason})`)
       return
     }
     let copied = 0
@@ -81,7 +81,7 @@ async function sync(reason) {
         await utimes(to, t, t)
         copied++
       } catch (err) {
-        log(`не вдалося скопіювати ${rel}: ${err.message}`)
+        log(`failed to copy ${rel}: ${err.message}`)
       }
     }
     for (const rel of dst.keys()) {
@@ -90,32 +90,32 @@ async function sync(reason) {
       removed++
     }
     await writeFile(join(DATA, 'vault', '.mirror.json'), JSON.stringify({ source: SRC, at: Date.now(), files: src.size }))
-    if (copied || removed) log(`${reason}: скопійовано ${copied}, прибрано ${removed}, усього ${src.size}`)
+    if (copied || removed) log(`${reason}: copied ${copied}, removed ${removed}, total ${src.size}`)
   })()
-    .catch((err) => log(`помилка синхронізації: ${err.message}`))
+    .catch((err) => log(`sync error: ${err.message}`))
     .finally(() => {
       running = null
       if (again) {
         again = false
-        void sync('повтор')
+        void sync('retry')
       }
     })
   return running
 }
 
-if (!existsSync(SRC)) log(`сховище не знайдено: ${SRC}`)
-log(`дзеркало: ${SRC} → ${DEST}`)
+if (!existsSync(SRC)) log(`vault not found: ${SRC}`)
+log(`mirror: ${SRC} → ${DEST}`)
 await mkdir(DEST, { recursive: true })
-await sync('старт')
+await sync('start')
 
 let timer = null
 try {
   watch(SRC, { recursive: true }, (_e, file) => {
     if (!file || String(file).split(sep).some((s) => SKIP.has(s))) return
     clearTimeout(timer)
-    timer = setTimeout(() => void sync('зміна'), 500)
+    timer = setTimeout(() => void sync('change'), 500)
   })
 } catch (err) {
-  log(`стеження недоступне (${err.message}), лишається повна звірка щохвилини`)
+  log(`watching is unavailable (${err.message}), falling back to a full reconcile every minute`)
 }
-setInterval(() => void sync('щохвилини'), 60_000)
+setInterval(() => void sync('every minute'), 60_000)

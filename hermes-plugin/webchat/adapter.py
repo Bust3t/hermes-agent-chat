@@ -1,15 +1,15 @@
-"""Веб-чат як адреса доставки Hermes: задачі за розкладом і send_message.
+"""Web chat as a Hermes delivery address: scheduled jobs and send_message.
 
-Лише надсилання. Hermes передає текст і файли, плагін шле їх POST-ом на хук чату. Розмови з чатом
-ідуть окремо, через рідний протокол gateway. Канал (chat_id) — чат у веб-чаті: «schedule» стає
-чатом «Розклад», будь-яка інша назва — чатом із такою назвою.
+Send-only. Hermes passes text and files, the plugin POSTs them to the chat hook. Conversations with the chat
+go separately, over the gateway's native protocol. The channel (chat_id) is a chat in the web chat: "schedule"
+becomes the "Schedule" chat, any other name — a chat with that name.
 
-Налаштування (від сильнішого до слабшого): змінні WEBCHAT_* у ~/.hermes/.env → config.json поруч
-із цим файлом (його пише scripts/install-hermes-plugin.sh чату) → значення за замовчуванням.
-  url         адреса хука, за замовчуванням http://127.0.0.1:5190/api/hooks/hermes
-  host        заголовок Host, якщо чат стоїть за роутером, що розрізняє сайти за Host
-  token_file  файл із ключем хука (data/.hermes-hook-token у теці чату)
-  home        канал за замовчуванням (schedule)
+Settings (strongest to weakest): WEBCHAT_* variables in ~/.hermes/.env → config.json next to
+this file (written by the chat's scripts/install-hermes-plugin.sh) → default values.
+  url         hook address, default http://127.0.0.1:5190/api/hooks/hermes
+  host        Host header if the chat sits behind a router that tells sites apart by Host
+  token_file  file with the hook token (data/.hermes-hook-token in the chat directory)
+  home        default channel (schedule)
 """
 
 import asyncio
@@ -22,7 +22,7 @@ from typing import Any, Optional
 try:
     import httpx
     HTTPX_AVAILABLE = True
-except ImportError:  # httpx — залежність самого Hermes, але перевіряємо чесно
+except ImportError:  # httpx is a Hermes dependency itself, but we check honestly
     HTTPX_AVAILABLE = False
     httpx = None  # type: ignore[assignment]
 
@@ -34,7 +34,7 @@ logger = logging.getLogger(__name__)
 
 NAME = "webchat"
 HOME = "schedule"
-MAX_MESSAGE_LENGTH = 100_000  # чат рендерить Markdown і не має ліміту месенджерів
+MAX_MESSAGE_LENGTH = 100_000  # the chat renders Markdown and has no messenger limits
 
 
 _CONFIG_FILE = Path(__file__).with_name("config.json")
@@ -79,7 +79,7 @@ def _token() -> str:
 
 
 def _paths(media_files: Any) -> list[str]:
-    """``media_files`` приходить і як список шляхів, і як список (шлях, is_voice)."""
+    """``media_files`` arrives both as a list of paths and as a list of (path, is_voice)."""
     out: list[str] = []
     for item in media_files or []:
         path = item[0] if isinstance(item, (list, tuple)) and item else item
@@ -89,12 +89,12 @@ def _paths(media_files: Any) -> list[str]:
 
 
 async def _post(channel: str, text: str, media: Optional[list[str]] = None) -> dict:
-    """Надіслати в чат. Роутер піднімає заснулий чат за кілька секунд, тому таймаут щедрий і є повтор."""
+    """Send into the chat. The router wakes a sleeping chat within a few seconds, so the timeout is generous and there is a retry."""
     if not HTTPX_AVAILABLE:
-        return send_error("webchat: httpx не встановлено")
+        return send_error("webchat: httpx is not installed")
     token = _token()
     if not token:
-        return send_error("webchat: немає ключа хука — запусти scripts/install-hermes-plugin.sh у теці чату")
+        return send_error("webchat: no hook token — run scripts/install-hermes-plugin.sh in the chat directory")
     payload = {"channel": channel or _home(), "text": text or "", "media": media or []}
     headers = {"Authorization": f"Bearer {token}", "Content-Type": "application/json"}
     if _host():
@@ -110,7 +110,7 @@ async def _post(channel: str, text: str, media: Optional[list[str]] = None) -> d
             last = f"HTTP {resp.status_code}: {resp.text[:200]}"
             if resp.status_code not in (502, 503, 504):
                 break
-        except Exception as e:  # роутер ще будить чат
+        except Exception as e:  # the router is still waking the chat
             last = str(e) or type(e).__name__
         await asyncio.sleep(2 * (attempt + 1))
     return send_error(f"webchat: {last}")
@@ -119,11 +119,11 @@ async def _post(channel: str, text: str, media: Optional[list[str]] = None) -> d
 def _result(r: dict) -> SendResult:
     if r.get("success"):
         return SendResult(success=True, message_id=str(r.get("message_id") or ""))
-    return SendResult(success=False, error=str(r.get("error") or "невідома помилка"))
+    return SendResult(success=False, error=str(r.get("error") or "unknown error"))
 
 
 class WebchatAdapter(BasePlatformAdapter):
-    """Адаптер лише на вихід: вхідних повідомлень немає, розмови йдуть через рідний протокол."""
+    """Outbound-only adapter: no incoming messages, conversations go over the native protocol."""
 
     MAX_MESSAGE_LENGTH = MAX_MESSAGE_LENGTH
 
@@ -132,13 +132,13 @@ class WebchatAdapter(BasePlatformAdapter):
 
     async def connect(self, *, is_reconnect: bool = False) -> bool:
         if not HTTPX_AVAILABLE:
-            logger.warning("[%s] httpx не встановлено", self.name)
+            logger.warning("[%s] httpx is not installed", self.name)
             return False
         if not _token():
-            logger.warning("[%s] немає ключа хука — запусти scripts/install-hermes-plugin.sh у теці чату", self.name)
+            logger.warning("[%s] no hook token — run scripts/install-hermes-plugin.sh in the chat directory", self.name)
             return False
         self._mark_connected()
-        logger.info("[%s] Готовий надсилати в %s", self.name, _url())
+        logger.info("[%s] Ready to send to %s", self.name, _url())
         return True
 
     async def disconnect(self) -> None:
@@ -181,27 +181,27 @@ class WebchatAdapter(BasePlatformAdapter):
         return None
 
     async def get_chat_info(self, chat_id: str) -> dict[str, Any]:
-        name = "Розклад" if (chat_id or _home()) == HOME else chat_id
+        name = "Schedule" if (chat_id or _home()) == HOME else chat_id
         return {"name": name, "type": "dm", "chat_id": chat_id}
 
 
 async def _standalone_send(pconfig, chat_id: str, message: str, *, thread_id: Optional[str] = None,
                            media_files: Optional[list] = None, force_document: bool = False,
                            caption: Optional[str] = None, **kwargs) -> dict:
-    """Надсилання поза процесом gateway: задачі за розкладом, CLI."""
+    """Sending outside the gateway process: scheduled jobs, CLI."""
     text = message or caption or ""
     return await _post(chat_id, text, _paths(media_files))
 
 
 def _target_ref(ref: str):
-    """``webchat:<канал>``: будь-яка непорожня назва — це канал (чат) у веб-чаті."""
+    """``webchat:<channel>``: any non-empty name is a channel (chat) in the web chat."""
     name = (ref or "").strip()
     return (name, None) if name else None
 
 
 def _env_enablement() -> dict:
-    """Плагін увімкнений без жодних змінних: канал за замовчуванням — «Розклад»."""
-    return {"home_channel": {"chat_id": _home(), "name": "Розклад"}}
+    """Plugin enabled with no variables at all: the default channel is the "Schedule" chat."""
+    return {"home_channel": {"chat_id": _home(), "name": "Schedule"}}
 
 
 def _check() -> bool:
@@ -212,8 +212,8 @@ def _is_connected(config) -> bool:
     return bool(_token())
 
 
-# Чат показує питання інструмента clarify карткою з варіантами-кнопками й полем для своєї відповіді.
-# Без підказки модель зазвичай перелічує варіанти текстом, і на них не натиснеш.
+# The chat shows clarify tool questions as a card with option buttons and a field for your own answer.
+# Without the hint the model usually lists the options as text, and you can't tap those.
 CHOICES_HINT = (
     "Offering choices: when you need the user to pick between a few concrete options before you continue "
     "(\"A or B?\", \"which one?\", numbered alternatives), call the clarify tool with them as choices instead of "
@@ -224,22 +224,22 @@ CHOICES_HINT = (
 
 
 def _choices_section(info) -> str:
-    """Лише сесії, де є картка: чат створює їх як «cli» (так само й класичний термінал Hermes, у нього своя панель)."""
+    """Only sessions that have the card: the chat creates them as "cli" (same as the classic Hermes terminal, which has its own panel)."""
     return CHOICES_HINT if info.get("platform") == "cli" else ""
 
 
 def register(ctx) -> None:
-    """Точка входу плагіна."""
+    """Plugin entry point."""
     if hasattr(ctx, "register_system_prompt_section"):
         ctx.register_system_prompt_section("webchat-choices", _choices_section)
     ctx.register_platform(
         name=NAME,
-        label="Веб-чат",
+        label="Web chat",
         adapter_factory=lambda cfg: WebchatAdapter(cfg),
         check_fn=_check,
         is_connected=_is_connected,
         target_ref_syntax_fn=_target_ref,
-        dashboard_description="Власний веб-чат для Hermes: доставка результатів задач і send_message.",
+        dashboard_description="A self-hosted web chat for Hermes: delivery of job results and send_message.",
         env_enablement_fn=_env_enablement,
         cron_deliver_env_var="WEBCHAT_HOME_CHANNEL",
         standalone_sender_fn=_standalone_send,
@@ -250,6 +250,6 @@ def register(ctx) -> None:
         platform_hint=(
             "The webchat platform is the user's private web chat. It renders Markdown, "
             "tables and code, and shows audio, video, images and files from MEDIA: lines as players and cards. "
-            "Use target 'webchat' for the default 'Розклад' chat, or 'webchat:<name>' for a chat with that name."
+            "Use target 'webchat' for the default 'Schedule' chat, or 'webchat:<name>' for a chat with that name."
         ),
     )

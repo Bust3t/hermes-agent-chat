@@ -1,4 +1,4 @@
-// Плагіни (MCP-сервери Hermes) у вигляді для людини: назви, добірки, іконки, стани.
+// Plugins (Hermes MCP servers) presented for a human: names, collections, icons, states.
 import {
   type SimpleIcon,
   siAirtable,
@@ -49,7 +49,7 @@ import {
 import type { Plugin, PluginStatus } from './shared.ts'
 import { t } from './i18n/index.ts'
 
-/** Гліфи брендів із simple-icons (решта — іконка з сайту сервісу або літера). */
+/** Brand glyphs from simple-icons (the rest are an icon from the service site or a letter). */
 export const BRAND_ICONS: Record<string, SimpleIcon> = {
   airtable: siAirtable,
   algolia: siAlgolia,
@@ -126,28 +126,28 @@ export function pluginTitle(name: string) {
   return words.charAt(0).toUpperCase() + words.slice(1)
 }
 
-/** Добірка «Популярні» — сервіси, якими найчастіше користуються щодня. */
+/** The "Popular" collection — services people use most often every day. */
 export const POPULAR = ['notion', 'linear', 'figma', 'atlassian', 'todoist', 'dropbox', 'canva', 'miro', 'stripe', 'calendly']
 
 export const STATUS_TEXT: Record<PluginStatus, string> = {
-  connected: 'Працює',
-  connecting: 'Підключається',
-  failed: 'Не підключився',
-  needs_auth: 'Потрібен вхід',
-  disabled: 'Вимкнено',
-  idle: 'Ще не запускався',
+  connected: 'Working',
+  connecting: 'Connecting',
+  failed: 'Failed to connect',
+  needs_auth: 'Sign-in required',
+  disabled: 'Disabled',
+  idle: 'Not run yet',
 }
 
-/** Підпис у списку: опис із каталогу або, для свого сервера, звідки він. */
+/** The subtitle in the list: the description from the catalog or, for your own server, where it comes from. */
 export function pluginSubtitle(p: Plugin) {
   if (p.description) return p.description
-  return p.transport === 'stdio' ? t('Свій сервер на цьому комп’ютері') : p.host ? t('Свій сервер · {host}', { host: p.host }) : t('Свій сервер')
+  return p.transport === 'stdio' ? t('Your own server on this computer') : p.host ? t('Your own server · {host}', { host: p.host }) : t('Your own server')
 }
 
-/** Поле, яке не варто показувати відкритим текстом. */
+/** A field that should not be shown as plain text. */
 export const isSecretField = (name: string) => /secret|token|key|password/i.test(name)
 
-/** Пошук за назвою, описом і доменом. */
+/** Search by name, description and domain. */
 export function matches(p: Plugin, q: string) {
   const s = q.trim().toLowerCase()
   if (!s) return true

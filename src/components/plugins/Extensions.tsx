@@ -10,22 +10,22 @@ import { Switch } from '../ui/Switch.tsx'
 import { Chips, Empty, ImageIcon, Limited, LoadState, Row, Section, type TabProps, message, useLoad } from './ui.tsx'
 
 const CATEGORY: Record<string, string> = {
-  tools: 'Інструменти',
-  voice: 'Голос',
-  memory: 'Пам’ять',
-  web: 'Веб',
-  automation: 'Автоматизація',
-  models: 'Моделі',
-  platform: 'Платформи',
-  general: 'Інше',
-  desktop: 'Десктоп',
+  tools: 'Tools',
+  voice: 'Voice',
+  memory: 'Memory',
+  web: 'Web',
+  automation: 'Automation',
+  models: 'Models',
+  platform: 'Platforms',
+  general: 'Other',
+  desktop: 'Desktop',
 }
-const TIER = { official: 'Від Hermes', verified: 'Перевірене', community: 'Спільнота' } as const
+const TIER = { official: 'From Hermes', verified: 'Verified', community: 'Community' } as const
 
 const categoryLabel = (c: string) => t(CATEGORY[c] ?? c)
-/** У каталозі назва часто збігається з технічною (claude-subscription-directsdk): робимо її читабельною. */
+/** In the catalog the title often matches the technical name (claude-subscription-directsdk): we make it readable. */
 const title = (e: Extension) => (e.title === e.name ? pluginTitle(e.name) : e.title)
-const stateText = (e: Extension) => (e.status === 'enabled' ? t('Увімкнено') : e.status === 'available' ? t('У папці, вимкнено') : t('Вимкнено'))
+const stateText = (e: Extension) => (e.status === 'enabled' ? t('Enabled') : e.status === 'available' ? t('In folder, disabled') : t('Disabled'))
 const matches = (e: Extension, q: string) => {
   const s = q.trim().toLowerCase()
   return !s || [e.name, e.title, e.description, e.maintainer].some((x) => x.toLowerCase().includes(s))
@@ -43,7 +43,7 @@ function ExtensionRow({ ext, onOpen }: { ext: Extension; onOpen: () => void }) {
   )
 }
 
-/** Вкладка «Розширення»: code-плагіни Hermes з його каталогу та з папки ~/.hermes/plugins. */
+/** The "Extensions" tab: Hermes code plugins from its catalog and from the ~/.hermes/plugins folder. */
 export function ExtensionsTab({ q, id, open, close, version }: TabProps) {
   const { data: list, error, reload } = useLoad(api.extensions, version)
   const [category, setCategory] = useState('all')
@@ -69,21 +69,21 @@ export function ExtensionsTab({ q, id, open, close, version }: TabProps) {
       <LoadState loading={!list} error={error} retry={() => void reload()} />
       {found ? (
         found.length ? (
-          <Section title={t('Знайдено {n}', { n: found.length })}>
+          <Section title={t('Found {n}', { n: found.length })}>
             <Limited key={q} items={found} render={row} />
           </Section>
         ) : (
-          <Empty>{t('Нічого не знайшлося. Свій плагін можна покласти в ~/.hermes/plugins — він з’явиться тут.')}</Empty>
+          <Empty>{t('Nothing found. You can put your own plugin in ~/.hermes/plugins — it will show up here.')}</Empty>
         )
       ) : (
         list && (
           <>
-            {groups.installed.length > 0 && <Section title={t('Встановлені')}>{groups.installed.map(row)}</Section>}
-            {groups.trusted.length > 0 && <Section title={t('Від Hermes і перевірені')}>{groups.trusted.map(row)}</Section>}
+            {groups.installed.length > 0 && <Section title={t('Installed')}>{groups.installed.map(row)}</Section>}
+            {groups.trusted.length > 0 && <Section title={t('From Hermes and verified')}>{groups.trusted.map(row)}</Section>}
             <section className="jobs-section">
-              <h2>{t('Каталог · {n}', { n: groups.rest.length })}</h2>
+              <h2>{t('Catalog · {n}', { n: groups.rest.length })}</h2>
               <Chips
-                options={[{ value: 'all', label: t('Усі') }, ...groups.categories.map((c) => ({ value: c, label: categoryLabel(c) }))]}
+                options={[{ value: 'all', label: t('All') }, ...groups.categories.map((c) => ({ value: c, label: categoryLabel(c) }))]}
                 value={category}
                 onChange={setCategory}
               />
@@ -99,9 +99,9 @@ export function ExtensionsTab({ q, id, open, close, version }: TabProps) {
   )
 }
 
-// ---------- Картка розширення ----------
+// ---------- Extension card ----------
 
-/** Поле налаштування: секрет — пароль (значення Hermes не віддає), решта — за типом. */
+/** Settings field: a secret is a password (Hermes does not return the value), the rest — by type. */
 function SettingField({ field, value, onChange }: { field: ExtensionSetting; value: unknown; onChange: (v: unknown) => void }) {
   const label = (
     <span className="field-label">
@@ -136,7 +136,7 @@ function SettingField({ field, value, onChange }: { field: ExtensionSetting; val
         <input
           type={field.type === 'secret' ? 'password' : field.type === 'number' ? 'number' : 'text'}
           autoComplete="off"
-          placeholder={field.type === 'secret' && field.hasValue ? t('Збережено — введи нове, щоб замінити') : String(field.default ?? '')}
+          placeholder={field.type === 'secret' && field.hasValue ? t('Saved — enter a new value to replace it') : String(field.default ?? '')}
           value={String(value ?? (field.type === 'secret' ? '' : (field.value ?? '')))}
           onChange={(e) => onChange(field.type === 'number' && e.target.value !== '' ? Number(e.target.value) : e.target.value)}
         />
@@ -183,13 +183,13 @@ function ExtensionSheet({ name, onClose }: { name: string; onClose: () => void }
     setNotes([
       done,
       ...r.warnings,
-      ...(r.missingEnv.length ? [t('Потрібно заповнити: {list}', { list: r.missingEnv.join(', ') })] : []),
-      ...(r.restartRequired ? [t('Частина змін запрацює після перезапуску Hermes.')] : []),
+      ...(r.missingEnv.length ? [t('Needs filling in: {list}', { list: r.missingEnv.join(', ') })] : []),
+      ...(r.restartRequired ? [t('Some changes take effect after restarting Hermes.')] : []),
     ])
 
   if (!ext)
     return (
-      <Sheet title={t('Розширення')} className="plugin-sheet" onClose={onClose}>
+      <Sheet title={t('Extensions')} className="plugin-sheet" onClose={onClose}>
         {err ? <div className="notif-msg">{err}</div> : <LoadState loading error="" retry={() => {}} />}
       </Sheet>
     )
@@ -197,17 +197,17 @@ function ExtensionSheet({ name, onClose }: { name: string; onClose: () => void }
   const install = () =>
     run('install', async () => {
       setConfirm(null)
-      report(await api.installExtension(name), t('{name} встановлено.', { name: title(ext) }))
+      report(await api.installExtension(name), t('{name} installed.', { name: title(ext) }))
     })
   const toggle = (on: boolean) =>
-    run('toggle', async () => report(await api.setExtensionEnabled(name, on), on ? t('Увімкнено.') : t('Вимкнено.')))
+    run('toggle', async () => report(await api.setExtensionEnabled(name, on), on ? t('Enabled.') : t('Disabled.')))
   const update = (accept: boolean) =>
     run('update', async () => {
       const r = await api.updateExtension(name, accept)
       if (r.consent) setConsent(r.consent)
       else {
         setConsent(null)
-        report(r, t('Оновлено.'))
+        report(r, t('Updated.'))
       }
     })
   const remove = () =>
@@ -217,28 +217,28 @@ function ExtensionSheet({ name, onClose }: { name: string; onClose: () => void }
     })
   const save = () =>
     run('save', async () => {
-      // Порожні секрети не надсилаємо: це означає «лишити збережене».
+      // Don't send empty secrets: that means "keep what is saved".
       const out = Object.fromEntries(Object.entries(values).filter(([, v]) => v !== ''))
       setExt(await api.configureExtension(name, out))
       setValues({})
-      setNotes([t('Налаштування збережено.')])
+      setNotes([t('Settings saved.')])
     })
 
   const envOnly = ext.requiresEnv.filter((v) => !ext.settings.some((f) => f.env === v))
   const fields: ExtensionSetting[] = [
     ...ext.settings,
-    ...envOnly.map((v) => ({ key: v, type: 'secret' as const, label: v, description: t('Змінна в ~/.hermes/.env'), required: true, env: v })),
+    ...envOnly.map((v) => ({ key: v, type: 'secret' as const, label: v, description: t('Variable in ~/.hermes/.env'), required: true, env: v })),
   ]
   const dirty = Object.values(values).some((v) => v !== '')
   const community = ext.tier === 'community'
 
   return (
-    <Sheet title={title(ext)} label={t('Розширення {name}', { name: title(ext) })} className="plugin-sheet" onClose={onClose}>
+    <Sheet title={title(ext)} label={t('Extension {name}', { name: title(ext) })} className="plugin-sheet" onClose={onClose}>
       <div className="plugin-head">
         <ImageIcon src={ext.image} name={ext.title} size={64} />
         <div className="plugin-badges">
           {ext.tier && <span className={`plugin-badge ${community ? '' : 'is-trusted'}`}>{t(TIER[ext.tier])}</span>}
-          {!ext.tier && <span className="plugin-badge">{t('Своя папка')}</span>}
+          {!ext.tier && <span className="plugin-badge">{t('Custom folder')}</span>}
           <span className="plugin-badge">{categoryLabel(ext.category)}</span>
           {ext.maintainer && <span className="plugin-badge">{ext.maintainer}</span>}
           {ext.installed && <span className={`plugin-state ${ext.status === 'enabled' ? 'is-ok' : 'is-off'}`}>{stateText(ext)}</span>}
@@ -250,7 +250,7 @@ function ExtensionSheet({ name, onClose }: { name: string; onClose: () => void }
       ))}
       {ext.docs && (
         <a className="plugin-docs" href={ext.docs} target="_blank" rel="noreferrer">
-          <ExternalLink size={15} /> {t('Документація')}
+          <ExternalLink size={15} /> {t('Docs')}
         </a>
       )}
 
@@ -259,17 +259,17 @@ function ExtensionSheet({ name, onClose }: { name: string; onClose: () => void }
           <div className="form-card">
             <p className="plugin-warn">
               {ext.maintainer
-                ? t('Це код від спільноти ({maintainer}). Hermes візьме перевірений у каталозі коміт, просканує код і поставе залежності, але код виконуватиметься на цьому комп’ютері.', {
+                ? t('This is community code ({maintainer}). Hermes will take the catalog-verified commit, scan the code and install dependencies, but the code will run on this computer.', {
                     maintainer: ext.maintainer,
                   })
-                : t('Це код від спільноти. Hermes візьме перевірений у каталозі коміт, просканує код і поставе залежності, але код виконуватиметься на цьому комп’ютері.')}
+                : t('This is community code. Hermes will take the catalog-verified commit, scan the code and install dependencies, but the code will run on this computer.')}
             </p>
             <div className="plugin-actions">
               <button type="button" className="btn" onClick={() => setConfirm(null)}>
-                {t('Скасувати')}
+                {t('Cancel')}
               </button>
               <button type="button" className="btn btn-primary" onClick={() => void install()}>
-                {t('Встановити')}
+                {t('Install')}
               </button>
             </div>
           </div>
@@ -281,7 +281,7 @@ function ExtensionSheet({ name, onClose }: { name: string; onClose: () => void }
             onClick={() => (community ? setConfirm('install') : void install())}
           >
             {busy === 'install' ? <Loader2 size={16} className="spin" /> : null}
-            {busy === 'install' ? t('Встановлюю… це може тривати кілька хвилин') : t('Встановити')}
+            {busy === 'install' ? t('Installing… this may take a few minutes') : t('Install')}
           </button>
         ))}
 
@@ -290,13 +290,13 @@ function ExtensionSheet({ name, onClose }: { name: string; onClose: () => void }
           <div className="job-sheet-row">
             <Wrench size={18} />
             <span>
-              <b>{t('Hermes користується')}</b>
-              <small>{ext.status === 'enabled' ? t('Працює в розмовах і задачах') : t('Вимкнено: Hermes його не завантажує')}</small>
+              <b>{t('Hermes uses this')}</b>
+              <small>{ext.status === 'enabled' ? t('Works in chats and tasks') : t('Disabled: Hermes does not load it')}</small>
             </span>
-            <Switch on={ext.status === 'enabled'} busy={busy === 'toggle'} disabled={!!busy && busy !== 'toggle'} label={t('Увімкнено')} onChange={(v) => void toggle(v)} />
+            <Switch on={ext.status === 'enabled'} busy={busy === 'toggle'} disabled={!!busy && busy !== 'toggle'} label={t('Enabled')} onChange={(v) => void toggle(v)} />
           </div>
           {ext.category === 'memory' && (
-            <p className="field-hint">{t('Розширення пам’яті запрацює, коли обереш його провайдером пам’яті в налаштуваннях Hermes.')}</p>
+            <p className="field-hint">{t('The memory extension will start working once you choose it as your memory provider in Hermes settings.')}</p>
           )}
           {ext.servers.map((s) => (
             <p key={s.name} className="field-hint">
@@ -306,25 +306,25 @@ function ExtensionSheet({ name, onClose }: { name: string; onClose: () => void }
 
           {fields.length > 0 && (
             <div className="form-card">
-              <span className="field-label">{t('Налаштування')}</span>
+              <span className="field-label">{t('Settings')}</span>
               {fields.map((f) => (
                 <SettingField key={f.key} field={f} value={values[f.key]} onChange={(v) => setValues({ ...values, [f.key]: v })} />
               ))}
               <button type="button" className="btn btn-primary" disabled={!dirty || !!busy} onClick={() => void save()}>
-                {busy === 'save' ? <Loader2 size={16} className="spin" /> : t('Зберегти')}
+                {busy === 'save' ? <Loader2 size={16} className="spin" /> : t('Save')}
               </button>
             </div>
           )}
 
           {consent ? (
             <div className="form-card">
-              <p className="plugin-warn">{t('Нова версія отримає більше можливостей:')}{'\n' + consent.join('\n')}</p>
+              <p className="plugin-warn">{t('The new version will get more capabilities:')}{'\n' + consent.join('\n')}</p>
               <div className="plugin-actions">
                 <button type="button" className="btn" onClick={() => setConsent(null)}>
-                  {t('Не оновлювати')}
+                  {t('Do not update')}
                 </button>
                 <button type="button" className="btn btn-primary" disabled={!!busy} onClick={() => void update(true)}>
-                  {t('Погоджуюсь, оновити')}
+                  {t('I agree, update')}
                 </button>
               </div>
             </div>
@@ -332,7 +332,7 @@ function ExtensionSheet({ name, onClose }: { name: string; onClose: () => void }
             ext.updateAvailable && (
               <button type="button" className="btn btn-wide" disabled={!!busy} onClick={() => void update(false)}>
                 {busy === 'update' ? <Loader2 size={16} className="spin" /> : <RefreshCw size={16} />}
-                {t('Оновити')}
+                {t('Update')}
               </button>
             )
           )}
@@ -340,19 +340,19 @@ function ExtensionSheet({ name, onClose }: { name: string; onClose: () => void }
           {ext.dir &&
             (confirm === 'remove' ? (
               <div className="confirm">
-                <span>{t('Видалити {name}? Тека в ~/.hermes/plugins зникне.', { name: title(ext) })}</span>
+                <span>{t('Delete {name}? The folder in ~/.hermes/plugins will be removed.', { name: title(ext) })}</span>
                 <div>
                   <button type="button" className="btn" onClick={() => setConfirm(null)}>
-                    {t('Скасувати')}
+                    {t('Cancel')}
                   </button>
                   <button type="button" className="btn btn-danger-solid" disabled={busy === 'remove'} onClick={() => void remove()}>
-                    {busy === 'remove' ? <Loader2 size={16} className="spin" /> : t('Видалити')}
+                    {busy === 'remove' ? <Loader2 size={16} className="spin" /> : t('Delete')}
                   </button>
                 </div>
               </div>
             ) : (
               <button type="button" className="job-sheet-delete" onClick={() => setConfirm('remove')}>
-                <Trash2 size={16} /> {t('Видалити')}
+                <Trash2 size={16} /> {t('Delete')}
               </button>
             ))}
         </>

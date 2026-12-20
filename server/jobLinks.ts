@@ -1,6 +1,6 @@
-// Які задачі за розкладом доставляють результати в який чат. Hermes зберігає це в полі deliver:
-// «webchat» — чат «Розклад», «webchat:<id чату або назва каналу>» — конкретний чат.
-// З цього бічна панель будує групу «Задачі», а Hermes у запиті бачить задачі поточного чату.
+// Which scheduled jobs deliver results into which chat. Hermes stores this in the deliver field:
+// "webchat" — the "Schedule" chat, "webchat:<chat id or channel name>" — a specific chat.
+// From this the sidebar builds the "Jobs" group, and Hermes sees the current chat's jobs in the request.
 import type { ChatJob, Job } from '../src/shared.ts'
 import { findChannelChat } from './inbox.ts'
 import { listJobs } from './jobs.ts'
@@ -24,8 +24,8 @@ function chatsOf(deliver: string): string[] {
 }
 
 /**
- * Перечитати задачі з Hermes. Повертає чати, у яких список задач змінився. Якщо читання вже йде, воно могло
- * початись до зміни, тож після нього читаємо ще раз (один на всіх, хто чекає).
+ * Re-read the jobs from Hermes. Returns the chats whose job list changed. If a read is already in flight, it may have
+ * started before the change, so we read once more afterwards (one read shared by everyone waiting).
  */
 export function refreshJobLinks(): Promise<string[]> {
   if (!running) return start()
@@ -69,23 +69,23 @@ function start(): Promise<string[]> {
 
 export const jobsForChat = (chatId: string): ChatJob[] => byChat.get(chatId) ?? []
 export const chatForJob = (jobId: string): string | null => jobChat.get(jobId) ?? null
-/** Чати, у які зараз пише хоч одна задача. */
+/** Chats that at least one job currently writes into. */
 export const linkedChats = (): string[] => [...byChat.keys()]
 
 /**
- * Що Hermes має знати про задачі в цьому чаті: куди доставляти нові й якими вже можна керувати.
- * Додається до запиту з чату, тож «вимкни», «перенеси на 9:00» Hermes виконає сам через cronjob_manage.
+ * What Hermes must know about the jobs in this chat: where to deliver new ones and which ones it can already manage.
+ * It is appended to the chat request, so "disable it" or "move it to 9:00" Hermes can carry out itself via cronjob_manage.
  */
 export function jobContext(chatId: string): string {
   const jobs = jobsForChat(chatId)
   const lines = [
-    `[Веб-чат: id цієї розмови — ${chatId}. Якщо створюєш задачу за розкладом (cronjob_manage) з цієї розмови, ` +
-      `став deliver="webchat:${chatId}", щоб результати приходили сюди, у цю ж розмову (якщо користувач не просить іншого).`,
+    `[Web chat: this conversation's id is ${chatId}. If you create a scheduled job (cronjob_manage) from this conversation, ` +
+      `set deliver="webchat:${chatId}" so results come here, into this same conversation (unless the user asks otherwise).`,
   ]
   if (jobs.length) {
-    lines.push('Задачі, що зараз доставляють результати в цю розмову:')
-    for (const j of jobs) lines.push(`- «${j.name}» (job_id ${j.id}; ${j.schedule || 'розклад невідомий'}; ${j.enabled ? 'увімкнена' : 'на паузі'})`)
-    lines.push('Коли користувач просить змінити, призупинити, відновити чи видалити таку задачу, роби це через cronjob_manage з цим job_id.')
+    lines.push('Jobs that currently deliver results into this conversation:')
+    for (const j of jobs) lines.push(`- "${j.name}" (job_id ${j.id}; ${j.schedule || 'schedule unknown'}; ${j.enabled ? 'enabled' : 'paused'})`)
+    lines.push('When the user asks to change, pause, resume or delete such a job, do it through cronjob_manage with this job_id.')
   }
   return `${lines.join('\n')}]`
 }

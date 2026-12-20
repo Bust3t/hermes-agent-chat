@@ -1,4 +1,4 @@
-// Файли: завантаження від користувача, віддача з підтримкою Range, тимчасові посилання на великі файли.
+// Files: uploads from the user, serving with Range support, temporary links to large files.
 import { randomBytes } from 'node:crypto'
 import { createReadStream, existsSync, statSync } from 'node:fs'
 import { mkdir, writeFile } from 'node:fs/promises'
@@ -14,8 +14,8 @@ const MAX_UPLOAD = 25 * 1024 * 1024
 const LINK_TTL = 60 * 60_000
 
 /**
- * Файл частинами (Range): аудіо й відео в Safari, докачування великих файлів. Великі файли — це оригінали на
- * сервері, вони читаються потоком без копіювання.
+ * Files in parts (Range): audio and video in Safari, resuming large downloads. Large files are the originals on
+ * the server; they are streamed without copying.
  */
 export function serveFile(req: IncomingMessage, res: ServerResponse, u: UploadRow, forceDownload: boolean, privateCache = true): true {
   let size: number
@@ -24,7 +24,7 @@ export function serveFile(req: IncomingMessage, res: ServerResponse, u: UploadRo
     if (!st.isFile()) throw new Error('not a file')
     size = st.size
   } catch {
-    return send(res, 410, { error: 'Файл переміщено або видалено з сервера' })
+    return send(res, 410, { error: 'File was moved or deleted from the server' })
   }
   const inline = /^(image|audio|video)\//.test(u.mime) || u.mime === 'application/pdf' || u.mime.startsWith('text/plain')
   const download = forceDownload || !inline
@@ -35,7 +35,7 @@ export function serveFile(req: IncomingMessage, res: ServerResponse, u: UploadRo
     'Content-Disposition': `${download ? 'attachment' : 'inline'}; filename*=UTF-8''${encodeURIComponent(u.name)}`,
     'X-Content-Type-Options': 'nosniff',
   }
-  // PDF лишаємо без sandbox, інакше браузер не відкриє свій переглядач.
+  // PDFs stay without a sandbox, otherwise the browser won't open its own viewer.
   if (u.mime !== 'application/pdf') headers['Content-Security-Policy'] = SANDBOX_CSP
   const range = /^bytes=(\d*)-(\d*)$/.exec(String(req.headers.range ?? ''))
   if (range && (range[1] || range[2])) {
@@ -59,12 +59,12 @@ export function serveFile(req: IncomingMessage, res: ServerResponse, u: UploadRo
   return stream(createReadStream(u.path), res)
 }
 
-/** /dl/<токен>/<назва> — тимчасове посилання без входу: завантаження великого файлу з сервера. */
+/** /dl/<token>/<name> — a temporary link without sign-in: downloading a large file from the server. */
 export function serveDownloadLink(req: IncomingMessage, res: ServerResponse, token: string) {
   const u = resolveDownloadLink(token)
   if (!u || !existsSync(u.path)) {
     res.writeHead(u ? 410 : 404, { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' })
-    res.end(u ? 'Файл переміщено або видалено з сервера.' : 'Посилання недійсне або його термін минув.')
+    res.end(u ? 'The file was moved or deleted from the server.' : 'The link is invalid or has expired.')
     return
   }
   serveFile(req, res, u, true, false)
@@ -82,7 +82,7 @@ export async function fileRoutes({ req, res, url, path, method }: Ctx): Promise<
     const sent = String(req.headers['content-type'] ?? '').split(';')[0]!.trim()
     const mime = sent && sent !== 'application/octet-stream' ? sent : mimeOf(name)
     const data = await readBody(req, MAX_UPLOAD)
-    if (!data.length) throw new HttpError(400, 'Порожній файл')
+    if (!data.length) throw new HttpError(400, 'Empty file')
     const id = newId()
     const dir = join(UPLOAD_DIR, id)
     await mkdir(dir, { recursive: true })
@@ -96,8 +96,8 @@ export async function fileRoutes({ req, res, url, path, method }: Ctx): Promise<
   let m = path.match(/^\/api\/uploads\/([\w-]+)\/link$/)
   if (m && method === 'POST') {
     const u = getUpload(m[1]!)
-    if (!u) throw new HttpError(404, 'Файл не знайдено')
-    if (!existsSync(u.path)) throw new HttpError(410, 'Файл переміщено або видалено з сервера')
+    if (!u) throw new HttpError(404, 'File not found')
+    if (!existsSync(u.path)) throw new HttpError(410, 'File was moved or deleted from the server')
     const token = randomBytes(24).toString('base64url')
     const expiresAt = Date.now() + LINK_TTL
     createDownloadLink(token, u.id, expiresAt)
@@ -107,7 +107,7 @@ export async function fileRoutes({ req, res, url, path, method }: Ctx): Promise<
   m = path.match(/^\/api\/uploads\/([\w-]+)$/)
   if (m && (method === 'GET' || method === 'HEAD')) {
     const u = getUpload(m[1]!)
-    if (!u) throw new HttpError(404, 'Файл не знайдено')
+    if (!u) throw new HttpError(404, 'File not found')
     return serveFile(req, res, u, url.searchParams.has('download'))
   }
   return false

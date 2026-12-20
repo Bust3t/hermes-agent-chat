@@ -1,6 +1,6 @@
-// Навички — скіли Hermes: встановлені (~/.hermes/skills), офіційний каталог і пошук в інших джерелах.
-// Списки, вміст і перемикання — HTTP-маршрути gateway; встановлення — RPC skills.manage (одразу каже,
-// чи пропустив сканер), видалення — фонова дія Hermes, яку дочікуємось тут.
+// Skills — Hermes skills: installed ones (~/.hermes/skills), the official catalog and search across other sources.
+// Lists, contents and toggling are gateway HTTP routes; installation is the skills.manage RPC (it immediately says
+// whether it passed the scanner), deletion is a Hermes background action that we wait for here.
 import type { Skill } from '../src/shared.ts'
 import { emit } from './events.ts'
 import { gateway } from './gateway.ts'
@@ -44,7 +44,7 @@ function fromInstalled(s: Installed): Skill {
   }
 }
 
-/** Встановлені навички й офіційний каталог Hermes (лежить разом із Hermes, без мережі). */
+/** Installed skills and the official Hermes catalog (ships with Hermes, no network). */
 export async function listSkills(): Promise<Skill[]> {
   const [installed, official] = await Promise.all([
     api<Installed[]>('GET', '/api/skills'),
@@ -60,7 +60,7 @@ export async function listSkills(): Promise<Skill[]> {
   return out
 }
 
-/** Пошук в усіх джерелах каталогу навичок (мережа, до ~30 с). */
+/** Search across all skill catalog sources (network, up to ~30 s). */
 export async function searchSkills(q: string): Promise<{ results: Skill[]; timedOut: string[] }> {
   const r = await api<{ results: HubItem[]; timed_out?: string[]; installed?: Record<string, unknown> }>(
     'GET',
@@ -73,7 +73,7 @@ export async function searchSkills(q: string): Promise<{ results: Skill[]; timed
   return { results: r.results.map((h) => fromHub(h, r.installed?.[h.identifier] ? mine.get(h.name) : undefined)), timedOut: r.timed_out ?? [] }
 }
 
-/** Текст SKILL.md без шапки YAML: встановленої — з диска, з каталогу — попередній перегляд. */
+/** SKILL.md text without the YAML front matter: for an installed one from disk, for a catalog one a preview. */
 export async function skillText(id: string, installed: boolean): Promise<string> {
   const text = installed
     ? (await api<{ content: string }>('GET', `/api/skills/content?name=${encodeURIComponent(id)}`)).content
@@ -81,7 +81,7 @@ export async function skillText(id: string, installed: boolean): Promise<string>
   return text.replace(/^---\n[\s\S]*?\n---\n?/, '').trim()
 }
 
-/** Після змін: Hermes оновлює slash-команди, а наступний хід моделі вже бачить нову навичку. */
+/** After changes: Hermes refreshes the slash commands, and the next model turn already sees the new skill. */
 async function changed() {
   await gateway.rpc('skills.reload', {}, 30_000).catch(() => {})
   emit({ type: 'plugins' })
@@ -91,7 +91,7 @@ export async function installSkill(identifier: string) {
   try {
     await gateway.rpc('skills.manage', { action: 'install', query: identifier }, 180_000)
   } catch (err) {
-    throw rpcFailure(err, 'Hermes не встановив навичку')
+    throw rpcFailure(err, 'Hermes did not install the skill')
   } finally {
     await changed()
   }
@@ -102,12 +102,12 @@ export async function toggleSkill(name: string, enabled: boolean) {
   await changed()
 }
 
-/** Видалити можна лише навичку з каталогу; Hermes робить це фоновою дією, тож чекаємо на її завершення. */
+/** Only a skill from the catalog can be deleted; Hermes does that as a background action, so we wait for it to finish. */
 export async function uninstallSkill(name: string) {
   const installed = await api<Installed[]>('GET', '/api/skills')
   const s = installed.find((x) => x.name === name)
-  if (!s) throw new HttpError(404, 'Такої навички немає')
-  if (s.provenance !== 'hub') throw new HttpError(400, 'Видалити можна лише навичку з каталогу; цю можна вимкнути')
+  if (!s) throw new HttpError(404, 'No such skill')
+  if (s.provenance !== 'hub') throw new HttpError(400, 'Only a skill from the catalog can be deleted; you can disable this one')
   const { name: action } = await api<{ name: string }>('POST', '/api/skills/hub/uninstall', { name })
   const deadline = Date.now() + 60_000
   while (Date.now() < deadline) {
@@ -115,8 +115,8 @@ export async function uninstallSkill(name: string) {
     const st = await api<{ running: boolean; exit_code: number | null; lines?: string[] }>('GET', `/api/actions/${seg(action)}/status?lines=6`)
     if (st.running) continue
     await changed()
-    if (st.exit_code) throw new HttpError(400, (st.lines ?? []).join('\n').trim() || 'Hermes не видалив навичку')
+    if (st.exit_code) throw new HttpError(400, (st.lines ?? []).join('\n').trim() || 'Hermes did not delete the skill')
     return
   }
-  throw new HttpError(504, 'Hermes видаляє навичку надто довго; перевір за хвилину')
+  throw new HttpError(504, 'Hermes is taking too long to delete the skill; check again in a minute')
 }

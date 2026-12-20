@@ -1,5 +1,5 @@
-// Тема й розмір тексту ще до першого кадру, щоб темна тема не блимала білим.
-// Налаштування лежать у localStorage (кожен пристрій має свої); далі їх веде src/prefs.ts.
+// Theme and text size before the first frame, so the dark theme does not flash white.
+// The settings live in localStorage (each device has its own); src/prefs.ts manages them from then on.
 ;(function () {
   var p = {}
   try {

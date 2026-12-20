@@ -1,6 +1,6 @@
-// Переклад описів (каталоги Hermes англійською) допоміжною моделлю Hermes — тією, що пише назви сесій.
-// translate.py запускається разовим процесом у середовищі самого Hermes: команду дає штатний
-// `hermes --print-runtime-command`, ми лише підставляємо свій скрипт. Кожен текст перекладаємо один раз.
+// Translating descriptions (Hermes catalogs are in English) with the Hermes helper model — the one that writes session names.
+// translate.py runs as a one-off process inside the Hermes environment itself: the command comes from the stock
+// `hermes --print-runtime-command`; we only substitute our own script. Each text is translated once.
 import { spawn } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { join } from 'node:path'
@@ -23,9 +23,9 @@ async function runModel(texts: string[]): Promise<string[]> {
       try {
         const r = JSON.parse(out.trim().split('\n').at(-1) ?? '') as { translations?: string[]; error?: string }
         if (r.translations) resolve(r.translations)
-        else reject(new Error(r.error ?? 'порожня відповідь'))
+        else reject(new Error(r.error ?? 'empty answer'))
       } catch {
-        reject(new Error('Hermes не відповів'))
+        reject(new Error('Hermes did not respond'))
       }
     })
     child.stdin.end(JSON.stringify({ texts, lang: 'Ukrainian' }))
@@ -34,9 +34,9 @@ async function runModel(texts: string[]): Promise<string[]> {
 
 const keyOf = (text: string) => createHash('sha256').update(`uk\n${text}`).digest('hex')
 
-/** Тексти без перекладу йдуть моделі одним запитом; решта — з кешу. */
+/** Untranslated texts go to the model in one request; the rest come from cache. */
 export async function translate(texts: string[]): Promise<string[]> {
-  if (texts.length > MAX_TEXTS || texts.some((t) => t.length > MAX_LENGTH)) throw new HttpError(400, 'Забагато тексту для перекладу')
+  if (texts.length > MAX_TEXTS || texts.some((t) => t.length > MAX_LENGTH)) throw new HttpError(400, 'Too much text to translate')
   const keys = texts.map(keyOf)
   const cached = getTranslations(keys)
   const missing = [...new Set(texts.filter((_, i) => !cached.has(keys[i]!)))]
@@ -45,7 +45,7 @@ export async function translate(texts: string[]): Promise<string[]> {
     try {
       fresh = await runModel(missing)
     } catch (err) {
-      throw new HttpError(502, `Не вдалося перекласти: ${(err as Error).message}`)
+      throw new HttpError(502, `Could not translate: ${(err as Error).message}`)
     }
     missing.forEach((t, i) => {
       const k = keyOf(t)

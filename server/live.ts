@@ -1,5 +1,5 @@
-// Живі відповіді Hermes: стан у пам'яті, збереження в SQLite і розсилка вкладкам.
-// Події приносить native.ts (рідний протокол gateway); тут лише спільне ведення повідомлення до фіналу.
+// Live Hermes replies: state in memory, persistence in SQLite and broadcast to tabs.
+// native.ts brings the events (native gateway protocol); here we only share the bookkeeping of a message until it finishes.
 import type { Message, Part } from '../src/shared.ts'
 import { type MessageRow, answersWithoutFiles, getChat, getMessage, listMessages, saveMessage, updateChat } from './db.ts'
 import { chatPrefs } from './prefs.ts'
@@ -21,7 +21,7 @@ export function setRunListeners(onMessage: Broadcast, onChat: ChatChanged) {
 export type Live = { msg: MessageRow; dirty: boolean; flushTimer: NodeJS.Timeout | null }
 const live = new Map<string, Live>()
 
-/** Зареєструвати повідомлення, над яким зараз працює Hermes. */
+/** Register a message Hermes is currently working on. */
 export function openLive(msg: MessageRow): Live {
   const existing = live.get(msg.id)
   if (existing) return existing
@@ -33,10 +33,10 @@ export function openLive(msg: MessageRow): Live {
 export const getLive = (id: string) => live.get(id)
 export const liveMessages = () => [...live.values()]
 
-/** Режим чату «Дозволяти все»: сервер сам відповідає на запити Hermes про дозвіл. */
+/** The chat's "Allow all" mode: the server answers Hermes' permission requests by itself. */
 export const autoApprove = (chatId: string) => getChat(chatId)?.mode === 'auto'
 
-/** Зберегти і розіслати. Дельти тексту групуємо, решту подій шлемо одразу. */
+/** Save and broadcast. Text deltas are batched; the other events are sent right away. */
 export function flush(l: Live, now = false) {
   l.dirty = true
   if (now) {
@@ -57,13 +57,13 @@ export function flush(l: Live, now = false) {
   }, 120)
 }
 
-/** Остання частина, якщо вона цього типу. Картки «до речі» не рахуються: вони не розривають потік тексту. */
+/** The last part, if it is of that type. "By the way" cards do not count: they do not break the text stream. */
 export function lastPart<T extends Part['type']>(parts: Part[], type: T): Extract<Part, { type: T }> | undefined {
   const p = parts.findLast((x) => x.type !== 'btw')
   return p?.type === type ? (p as Extract<Part, { type: T }>) : undefined
 }
 
-/** Зберегти й розіслати вже завершене повідомлення (напр. відповідь «до речі», що прийшла після кінця задачі). */
+/** Save and broadcast an already finished message (e.g. a "by the way" reply that arrived after the task ended). */
 export function publish(m: MessageRow) {
   const l = live.get(m.id)
   if (l) return flush(l, true)
@@ -86,15 +86,15 @@ export function finish(l: Live, status: Message['status'], patch: { text?: strin
   else if (status === 'done') m.error = null
   m.status = status
   m.finishedAt = Date.now()
-  // Незавершені інструменти й запити на рішення більше не чекають.
+  // Unfinished tools and decision requests are no longer waited for.
   for (const p of m.parts) {
     if (p.type === 'tool' && p.status === 'running') p.status = status === 'done' ? 'done' : 'error'
     if ((p.type === 'approval' || p.type === 'clarify') && p.state === 'pending') p.state = 'settled'
     if (p.type === 'subagent' && p.status === 'running') p.status = 'error'
   }
-  // Фінальна відповідь іде в text. Хвостові текстові шматки — це та сама відповідь у стрімі, прибираємо дубль.
+  // The final reply goes into text. Trailing text chunks are that same reply in the stream, so we drop the duplicate.
   if (m.text) while (m.parts.length && m.parts[m.parts.length - 1]!.type === 'text') m.parts.pop()
-  // Файли, які Hermes надіслав (MEDIA:/шлях), стають вкладеннями повідомлення.
+  // Files Hermes sent (MEDIA:/path) become attachments of the message.
   const media = collectMedia(m.text)
   if (media.attachments.length) {
     m.attachments = [...m.attachments, ...media.attachments]
@@ -108,10 +108,10 @@ export function finish(l: Live, status: Message['status'], patch: { text?: strin
   runFinished(m)
 }
 
-/** Hermes сам придумує назву сесії після перших реплік; підтягуємо її, якщо користувач не перейменовував. */
+/** Hermes invents a session name after the first exchanges; we pull it in if the user has not renamed the chat. */
 export async function refreshTitle(chatId: string) {
   if (!chatPrefs().autoTitles) {
-    // Автоназви вимкнено: назва — початок першого повідомлення, і більше не змінюється.
+    // Auto-naming is off: the title is the start of the first message and never changes again.
     const chat = getChat(chatId)
     if (!chat || chat.titleSource === 'user' || chat.title) return
     const first = listMessages(chatId).find((m) => m.role === 'user' && m.text.trim())
@@ -135,12 +135,12 @@ export async function refreshTitle(chatId: string) {
   }
 }
 
-/** Актуальний стан повідомлення: з пам'яті, якщо воно ще виконується. */
+/** The message's current state: from memory if it is still running. */
 export function liveMessage(id: string): MessageRow | null {
   return live.get(id)?.msg ?? getMessage(id)
 }
 
-/** Старі відповіді, де Hermes лишив шлях до файлу ще до підтримки вкладень. */
+/** Old replies where Hermes left a file path before attachments were supported. */
 export function backfillMedia() {
   for (const m of answersWithoutFiles()) {
     const media = collectMedia(m.text)
@@ -153,7 +153,7 @@ export function backfillMedia() {
 
 export const activeRunCount = () => live.size
 
-/** Чат видалено: його живі повідомлення більше ніхто не завершить, прибираємо їх з пам'яті. */
+/** The chat was deleted: nobody will finish its live messages anymore, so we drop them from memory. */
 export function dropLive(chatId: string): string[] {
   const ids: string[] = []
   for (const l of live.values()) {

@@ -1,11 +1,11 @@
-// Текст англійською з кнопкою «Перекласти»: переклад робить допоміжна модель Hermes (див. server/translate.ts).
+// English text with a "Translate" button: the translation is done by a Hermes auxiliary model (see server/translate.ts).
 import { Languages, Loader2 } from 'lucide-react'
 import { useState } from 'react'
 import { api } from '../api.ts'
 import { looksEnglish } from '../lang.ts'
 import { t } from '../i18n/index.ts'
 
-/** Переклади за цей сеанс: повторне відкриття картки не питає сервер (а сервер — модель) ще раз. */
+/** Translations for this session: reopening the card doesn't ask the server (and the server — the model) again. */
 const memo = new Map<string, string>()
 
 
@@ -38,7 +38,7 @@ export function Translatable({ text, className = '' }: { text: string; className
       <p className={className}>{showing && translated ? translated : text}</p>
       <button type="button" className="translate-btn" disabled={busy} onClick={() => void toggle()}>
         {busy ? <Loader2 size={14} className="spin" /> : <Languages size={14} />}
-        {busy ? t('Перекладаю…') : showing ? t('Показати оригінал') : t('Перекласти')}
+        {busy ? t('Translating…') : showing ? t('Show original') : t('Translate')}
       </button>
       {error && <span className="field-hint is-error">{error}</span>}
     </div>

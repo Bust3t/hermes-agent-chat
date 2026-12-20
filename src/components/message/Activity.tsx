@@ -1,4 +1,4 @@
-// Хід роботи Hermes: інструменти, міркування, помічники, доповнення — згортається, коли відповідь готова.
+// Hermes' work log: tools, reasoning, subagents, additions — collapses when the answer is ready.
 import {
   AlertTriangle,
   Brain,
@@ -29,18 +29,18 @@ import { ApprovalCard, ClarifyCard } from './Prompts.tsx'
 
 // Raw source strings, translated at render time — t() here would freeze the language at import.
 const TOOLS: [RegExp, LucideIcon, string][] = [
-  [/^(terminal|shell|process|bash)/, SquareTerminal, 'Термінал'],
-  [/search/, Search, 'Пошук'],
-  [/^(web|browser|fetch|http)/, Globe, 'Веб'],
-  [/^(read_file|search_files|list|ls)/, FileText, 'Читання файлів'],
-  [/^(write_file|patch|edit)/, FilePen, 'Зміна файлів'],
-  [/^vision|image/, Eye, 'Зображення'],
-  [/^(execute_code|code)/, Code2, 'Код'],
-  [/^(delegate|subagent)/, Users, 'Помічники'],
-  [/memory/, Brain, 'Пам’ять'],
-  [/^skill/, Sparkles, 'Навички'],
-  [/todo/, ListTodo, 'План'],
-  [/clarify/, CircleHelp, 'Питання'],
+  [/^(terminal|shell|process|bash)/, SquareTerminal, 'Terminal'],
+  [/search/, Search, 'Search'],
+  [/^(web|browser|fetch|http)/, Globe, 'Web'],
+  [/^(read_file|search_files|list|ls)/, FileText, 'Reading files'],
+  [/^(write_file|patch|edit)/, FilePen, 'Editing files'],
+  [/^vision|image/, Eye, 'Image'],
+  [/^(execute_code|code)/, Code2, 'Code'],
+  [/^(delegate|subagent)/, Users, 'Subagents'],
+  [/memory/, Brain, 'Memory'],
+  [/^skill/, Sparkles, 'Skills'],
+  [/todo/, ListTodo, 'Plan'],
+  [/clarify/, CircleHelp, 'Questions'],
 ]
 
 /** mcp__firered_tts__synthesize_speech → «firered tts: synthesize speech». */
@@ -57,11 +57,11 @@ export function toolMeta(tool: string): [LucideIcon, string] {
 
 export function formatDuration(ms: number) {
   const s = Math.max(0, Math.round(ms / 1000))
-  if (s < 60) return t('{s} с', { s })
+  if (s < 60) return t('{s}s', { s })
   const m = Math.floor(s / 60)
-  if (m < 60) return t('{m} хв {s} с', { m, s: s % 60 })
+  if (m < 60) return t('{m}m {s}s', { m, s: s % 60 })
   const h = Math.floor(m / 60)
-  return t('{h} год {m} хв', { h, m: m % 60 })
+  return t('{h}h {m}m', { h, m: m % 60 })
 }
 
 function useNow(active: boolean) {
@@ -116,7 +116,7 @@ function ActivityRow({ p }: { p: Part }) {
       <div className={`act-row act-tool is-${p.status}`}>
         <div className="act-line">
           <span className="act-icon">{p.status === 'running' ? <Loader2 size={15} className="spin" /> : <Users size={15} />}</span>
-          <span className="act-label">{t('Помічник')}</span>
+          <span className="act-label">{t('Subagent')}</span>
           <span className="act-preview">{p.summary || p.goal}</span>
         </div>
       </div>
@@ -126,14 +126,14 @@ function ActivityRow({ p }: { p: Part }) {
     return (
       <div className="act-row act-steer">
         <MessageSquarePlus size={15} />
-        <span>{t('Ти додав: {text}', { text: p.text })}</span>
+        <span>{t('You added: {text}', { text: p.text })}</span>
       </div>
     )
   }
   return null
 }
 
-/** Ключ кроку: власний id, якщо є, інакше місце в повідомленні (не в уже відфільтрованому списку). */
+/** Step key: its own id if present, otherwise its position in the message (not in the already filtered list). */
 function partKey(m: Message, p: Part): string {
   if (p.type === 'tool' || p.type === 'subagent') return `${p.type}:${p.id}`
   if (p.type === 'approval' || p.type === 'clarify') return `${p.type}:${p.promptId}`
@@ -143,7 +143,7 @@ function partKey(m: Message, p: Part): string {
 export function Activity({ m, parts, active }: { m: Message; parts: Part[]; active: boolean }) {
   const { expandActivity } = usePrefs()
   const [open, setOpen] = useState(active || expandActivity)
-  // Під час роботи хід видно одразу; коли Hermes закінчив, згортаємо, як ChatGPT (якщо в налаштуваннях не просили лишати).
+  // While working, the log is visible right away; when Hermes is done, we collapse it like ChatGPT (unless settings asked to keep it open).
   useEffect(() => {
     setOpen(active || expandActivity)
   }, [active, expandActivity])
@@ -156,20 +156,20 @@ export function Activity({ m, parts, active }: { m: Message; parts: Part[]; acti
     | undefined
   const title = active
     ? m.status === 'queued'
-      ? t('У черзі')
+      ? t('Queued')
       : m.status === 'stopping'
-        ? t('Зупиняю')
+        ? t('Stopping')
         : current
           ? toolMeta(current.tool)[1]
-          : t('Працює')
-    : t('Працював {time}', { time: formatDuration(elapsed) })
+          : t('Working')
+    : t('Worked for {time}', { time: formatDuration(elapsed) })
   return (
     <div className={`activity ${open ? 'is-open' : ''}`}>
       <button type="button" className="activity-head" onClick={() => setOpen((o) => !o)}>
         <span className={`activity-title ${active ? 'shimmer' : ''}`}>{title}</span>
         <span className="activity-meta">
           {active && ` · ${formatDuration(elapsed)}`}
-          {steps > 0 && ` · ${steps} ${plural(steps, t('дія'), t('дії'), t('дій'))}`}
+          {steps > 0 && ` · ${steps} ${plural(steps, t('action'), t('actions'), t('actions'))}`}
         </span>
         {parts.length > 0 && <ChevronRight size={16} className="activity-chevron" />}
       </button>

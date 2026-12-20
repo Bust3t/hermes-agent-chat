@@ -8,19 +8,19 @@ import { ErrorBoundary } from './components/ui/ErrorBoundary.tsx'
 import { registerSW } from './push.ts'
 import './styles.css'
 
-// iPhone: клавіатура зменшує лише visualViewport, а Safari прокручує сторінку, щоб показати поле вводу,
-// і верхня панель виїжджає за екран. Тримаємо застосунок рівно у видимій області.
+// iPhone: the keyboard shrinks only visualViewport, and Safari scrolls the page to show the input field,
+// so the top bar slides off the screen. We keep the app exactly inside the visible area.
 const vv = window.visualViewport
 const root = document.documentElement
 function syncViewport() {
   root.style.setProperty('--app-h', `${vv ? vv.height : window.innerHeight}px`)
   root.style.setProperty('--app-top', `${vv ? Math.max(0, vv.offsetTop) : 0}px`)
-  // Клавіатура на iPhone зменшує лише visualViewport: так і впізнаємо, що вона відкрита.
+  // On iPhone the keyboard shrinks only visualViewport: that is how we recognise that it is open.
   const kbOpen = Boolean(vv && window.innerHeight - vv.height > 120)
   root.classList.toggle('kb-open', kbOpen)
-  // Застосунок закріплений (position: fixed) і сам не прокручується. Але після системного вікна (вибір фото)
-  // Safari лишає сторінку трохи прокрученою: малює все на місці, а дотики рахує зі зсувом на цю прокрутку,
-  // і натискання влучає нижче, ніж торкнувся палець. Без клавіатури прокрутки бути не може — скидаємо.
+  // The app is pinned (position: fixed) and does not scroll itself. But after a system window (photo picker)
+  // Safari leaves the page slightly scrolled: it draws everything in place but counts touches with an offset
+  // of that scroll, and a tap lands lower than the finger touched. Without the keyboard there can be no scroll — we reset it.
   if (!kbOpen && (window.scrollY !== 0 || window.scrollX !== 0)) window.scrollTo(0, 0)
 }
 vv?.addEventListener('resize', syncViewport)
@@ -28,9 +28,9 @@ vv?.addEventListener('scroll', syncViewport)
 window.addEventListener('resize', syncViewport)
 window.addEventListener('scroll', syncViewport, { passive: true })
 syncViewport()
-// Поки відкрите системне вікно (вибір фото, камера), iPhone ховає клавіатуру, але resize не завжди доходить,
-// і застосунок лишався б висотою «з клавіатурою». Звіряємось, коли до сторінки повертаються, ще й із затримкою:
-// visualViewport оновлюється після анімації клавіатури.
+// While a system window is open (photo picker, camera), iPhone hides the keyboard, but resize does not always arrive,
+// and the app would stay at the "with keyboard" height. We check when the page is returned to, and also with a delay:
+// visualViewport updates after the keyboard animation.
 function resyncSoon() {
   syncViewport()
   setTimeout(syncViewport, 300)
@@ -42,7 +42,7 @@ document.addEventListener('visibilitychange', resyncSoon)
 document.addEventListener('focusout', resyncSoon)
 document.addEventListener('change', (e) => (e.target as HTMLInputElement | null)?.type === 'file' && resyncSoon(), true)
 
-// /s/<токен> — спільний чат лише для перегляду: без входу, пушів і сервіс-воркера.
+// /s/<token> — a shared chat, read-only: no sign-in, no pushes and no service worker.
 const shareToken = /^\/s\/([\w-]{20,})\/?$/.exec(location.pathname)?.[1]
 if (shareToken) setPublicFiles(shareToken)
 else void registerSW()

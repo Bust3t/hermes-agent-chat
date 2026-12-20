@@ -1,9 +1,9 @@
-// Шари поверх сторінки (шторки, налаштування): Escape закриває лише верхній.
+// Layers over the page (sheets, settings): Escape closes only the top one.
 import { useEffect, useRef } from 'react'
 
 const stack: object[] = []
 
-/** Зареєструвати шар: поки він верхній, Escape викликає onEscape. */
+/** Register a layer: while it is the top one, Escape calls onEscape. */
 export function useEscapeLayer(onEscape: () => void) {
   const fn = useRef(onEscape)
   fn.current = onEscape

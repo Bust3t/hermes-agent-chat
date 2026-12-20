@@ -1,22 +1,22 @@
-// Задачі за розкладом у відповіді: плашка «Назва задачі ›» над результатом і чипи змін, зроблених Hermes.
+// Scheduled jobs in the answer: a "Job name ›" badge above the result and chips for changes Hermes made.
 import { AlarmClock, ChevronRight, Send } from 'lucide-react'
 import { emit } from '../../bus.ts'
 import type { Part } from '../../shared.ts'
 import { t } from '../../i18n/index.ts'
 
-/** Відкрити задачу поверх чату; cmd/ctrl-клік і сторінка без обробника — звичайне посилання. */
+/** Open the job over the chat; cmd/ctrl-click and a page with no handler — a plain link. */
 function openJob(e: React.MouseEvent, id: string | undefined, href: string) {
   if (e.metaKey || e.ctrlKey) return
   if (id ? emit('job', id) : emit('navigate', href)) e.preventDefault()
 }
 
-/** Заголовок над повідомленням, яке Hermes надіслав сам: як у ChatGPT, «Назва задачі ›» веде до задачі. */
+/** Heading above a message Hermes sent on its own: like in ChatGPT, "Job name ›" leads to the job. */
 export function DeliveredBadge({ d }: { d: Extract<Part, { type: 'delivered' }> }) {
   if (d.source !== 'cron') {
     return (
       <div className="msg-delivered">
         <Send size={14} />
-        <span>{t('Hermes написав сам')}</span>
+        <span>{t('Hermes wrote this on its own')}</span>
       </div>
     )
   }
@@ -27,7 +27,7 @@ export function DeliveredBadge({ d }: { d: Extract<Part, { type: 'delivered' }> 
       href={href}
       onClick={(e) => openJob(e, d.jobId, href)}
     >
-      <span>{d.job || t('Задача за розкладом')}</span>
+      <span>{d.job || t('Scheduled task')}</span>
       <ChevronRight size={16} />
     </a>
   )
@@ -35,15 +35,15 @@ export function DeliveredBadge({ d }: { d: Extract<Part, { type: 'delivered' }> 
 
 // Raw source strings, translated at render time — t() here would freeze the language at import.
 const JOB_ACTIONS: Record<string, string> = {
-  create: 'Задача',
-  update: 'Змінено',
-  pause: 'На паузі',
-  resume: 'Відновлено',
-  remove: 'Видалено',
-  run: 'Запущено',
+  create: 'Job',
+  update: 'Updated',
+  pause: 'Paused',
+  resume: 'Resumed',
+  remove: 'Deleted',
+  run: 'Started',
 }
 
-/** Що Hermes зробив із задачами за розкладом у цій відповіді (інструмент cronjob_manage). */
+/** What Hermes did with scheduled jobs in this answer (the cronjob_manage tool). */
 function jobActions(parts: Part[]): { action: string; id: string; name: string }[] {
   const out = new Map<string, { action: string; id: string; name: string }>()
   for (const p of parts) {
@@ -57,9 +57,9 @@ function jobActions(parts: Part[]): { action: string; id: string; name: string }
     try {
       name = JSON.parse(`"${name}"`) as string
     } catch {
-      /* лишаємо як є */
+      /* leave as is */
     }
-    out.set(id, { action, id, name: name || t('Задача за розкладом') })
+    out.set(id, { action, id, name: name || t('Scheduled task') })
   }
   return [...out.values()]
 }
@@ -73,7 +73,7 @@ export function JobChips({ parts }: { parts: Part[] }) {
         const body = (
           <>
             <AlarmClock size={16} />
-            <span className="job-chip-kind">{t(JOB_ACTIONS[j.action] ?? 'Задача')}</span>
+            <span className="job-chip-kind">{t(JOB_ACTIONS[j.action] ?? 'Job')}</span>
             <span className="job-chip-dot">·</span>
             <span className="job-chip-name">{j.name}</span>
           </>

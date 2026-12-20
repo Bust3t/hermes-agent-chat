@@ -1,14 +1,14 @@
-// Синхронізація чатів із сесій Hermes gateway: розмови, що почались у desktop-клієнті, самі
-// з'являються у веб-чаті — разом із повними кроками (інструментами), а не лише текстом.
-// Як працює: session.list → для кожної сесії свій чат. Нова сесія = імпорт усієї історії;
-// відома сесія = назва + довантаження нових ходів (watermark = останній синхронізований row_id
-// gateway). Джерело історії — ПОВНИЙ транскрипт сесії з репозиторію Hermes (DISPLAY + ланцюжок
-// до компакції: той самий набір рядків, що бачить десктопний клієнт; session.history показує
-// лише актуальне вікно і після компакції «з'їдає» історію) — лишається запасним варіантом.
-// Чати, імпортовані старою «тільки текст» логікою, одноразово перебудовуються
-// (міграція 4): їхню локальну копію видалено й заново перенесено із gateway. Чат, у якому вже
-// є ходи самого веб-чату, не чіпаємо — тільки довантажуємо те, чого тут ще немає.
-// Best-effort: будь-яка проблема (gateway лежить, сесія не резюмується) не ламає список чатів — лише пропуск.
+// Syncing chats from Hermes gateway sessions: conversations that started in the desktop client
+// appear in the web chat by themselves — with full steps (tools), not just text.
+// How it works: session.list → each session gets its own chat. A new session = import the whole history;
+// a known session = title + top-up of new turns (watermark = the last synced gateway row_id
+// ). The history source is the FULL session transcript from the Hermes repository (DISPLAY + lineage
+// down to compaction: the same set of rows the desktop client sees; session.history shows
+// only the current window and "eats" the history after compaction) — it remains the fallback.
+// Chats imported by the old "text only" logic are rebuilt once
+// (migration 4): their local copy was deleted and transferred from the gateway again. A chat that already
+// has web-chat turns of its own is left alone — we only top up what is not here yet.
+// Best-effort: any problem (gateway down, session will not resume) does not break the chat list — it is just skipped.
 import {
   createChat,
   deleteMessagesFrom,
@@ -27,9 +27,9 @@ import { gateway, type WireRow } from './gateway.ts'
 import { newId } from './util.ts'
 import type { Part } from '../src/shared.ts'
 
-/** Рядок session.list: потрібні id, назва, джерело й кількість повідомлень (watermark «чи щось змінилось»). */
+/** A session.list row: we need id, title, source and message count (the "did anything change" watermark). */
 type ListRow = { id?: string; title?: string; source?: string; started_at?: number; message_count?: number }
-/** Рядок session.history (display-проекція): у user/assistant — текст, у tool — крок. */
+/** A session.history row (display projection): user/assistant carry text, tool carries a step. */
 type HistRow = {
   role?: string
   text?: string
@@ -41,16 +41,16 @@ type HistRow = {
   content?: string
   display_metadata?: { submission_id?: string }
 }
-/** Рядок session.resume: потрібні лише message_id під row_id (для runId) і прапорець running. */
+/** A session.resume row: we only need message_id under row_id (for runId) and the running flag. */
 type SnapMsg = { role?: string; message_id?: string; row_id?: number }
 
-/** Розмір сторінки транскрипту; скільки рядків максимум імпортувати за один прохід
- *  (дуже довгі сесії обрізаємо — хвіст усе одно довантажуватиметься окремими циклами). */
+/** Transcript page size; the maximum number of rows to import in one pass
+ *  (very long sessions get truncated — the tail will be topped up in separate cycles anyway). */
 const PAGE = 500
 const MAX_IMPORT_ROWS = 3000
 
-/** Wire-рядок транскрипту → рядок імпорту. Маркери компакції («голови» стиснення) — не
- *  повідомлення, відкидаємо; steer-рядки розгортають OOB-обгортку, лишаючи текст людини. */
+/** Wire transcript row → import row. Compaction markers (compression "heads") are not
+ *  messages, so we drop them; steer rows unwrap the OOB wrapper, leaving the human text. */
 function toHistRow(w: WireRow): HistRow | null {
   const content = typeof w.content === 'string' ? w.content : ''
   if (w.role === 'user') {
@@ -72,9 +72,9 @@ function toHistRow(w: WireRow): HistRow | null {
   return null
 }
 
-/** Повна історія сесії з репозиторію Hermes (DISPLAY + ланцюжок — те, що бачить десктоп).
- *  'full' — сторінки від початку (нова сесія / перебудова), 'latest' — лише остання (довантаження).
- *  Стара міст/конкуренція за базу — падаємо на session.history (актуальне вікно, як раніше). */
+/** The full session history from the Hermes repository (DISPLAY + lineage — what the desktop sees).
+ *  'full' — pages from the beginning (new session / rebuild), 'latest' — only the last page (top-up).
+ *  Old bridge / contention over the database — we fall back to session.history (the current window, as before). */
 async function readHistory(sessionId: string, mode: 'full' | 'latest'): Promise<HistRow[]> {
   try {
     const map = (rows: WireRow[] | undefined, seen?: Set<number>): HistRow[] => {
@@ -83,7 +83,7 @@ async function readHistory(sessionId: string, mode: 'full' | 'latest'): Promise<
         const r = toHistRow(w)
         if (!r) continue
         if (seen && typeof r.row_id === 'number') {
-          if (seen.has(r.row_id)) continue // сторінки при зсувах могли перетнутись
+          if (seen.has(r.row_id)) continue // pages may overlap when shifts happen
           seen.add(r.row_id)
         }
         out.push(r)
@@ -103,19 +103,19 @@ async function readHistory(sessionId: string, mode: 'full' | 'latest'): Promise<
     }
     return out
   } catch (err) {
-    console.warn(`[sync] транскрипт ${sessionId.slice(0, 16)}…: ${(err as Error).message} — session.history`)
+    console.warn(`[sync] transcript ${sessionId.slice(0, 16)}…: ${(err as Error).message} — session.history`)
     const hist = await gateway.rpc<{ messages?: HistRow[] }>('session.history', { session_id: sessionId }, 60_000)
     return hist.messages ?? []
   }
 }
 
-/** Не синхронізувати частіше, ніж раз на 15 секунд (список чатів запитується часто). */
+/** Do not sync more often than once in 15 seconds (the chat list is requested often). */
 const COOLDOWN = 15_000
 
 let inFlight: Promise<void> | null = null
 let lastSync = 0
 
-/** Запустити синхронізацію у фоні (дедуплікація + cooldown). Ніколи не кидає — результат прийде SSE-подіями. */
+/** Start a background sync (dedup + cooldown). Never throws — the result arrives as SSE events. */
 export function syncGatewayChats(): Promise<void> {
   if (inFlight) return inFlight
   if (Date.now() - lastSync < COOLDOWN) return Promise.resolve()
@@ -127,12 +127,12 @@ export function syncGatewayChats(): Promise<void> {
 
 async function run() {
   try {
-    // Міст піднімається за потреби; якщо gateway недоступний — просто пропускаємо цикл.
+    // The bridge starts on demand; if the gateway is unreachable — we just skip the cycle.
     const ready = await gateway.check(5_000)
     if (!ready) return
     const r = await gateway.rpc<{ sessions?: ListRow[] }>('session.list', { limit: 200 }, 15_000)
     lastSync = Date.now()
-    // Тільки розмови людини (desktop/TUI/web); cron-задачі та під агентів у список не входять.
+    // Human conversations only (desktop/TUI/web); cron jobs and sub-agents are not in the list.
     const rows = (r.sessions ?? []).filter((s) => s.id && s.source === 'local')
     const known = new Map(listChats().filter((c) => c.sessionId).map((c) => [c.sessionId, c] as const))
     for (const s of rows) {
@@ -141,7 +141,7 @@ async function run() {
         if (chat) await syncExisting(chat, s)
         else await importSession(s)
       } catch (err) {
-        console.warn(`[sync] сесія ${s.id!.slice(0, 16)}…: ${(err as Error).message}`)
+        console.warn(`[sync] session ${s.id!.slice(0, 16)}…: ${(err as Error).message}`)
       }
     }
   } catch (err) {
@@ -149,15 +149,15 @@ async function run() {
   }
 }
 
-/** Відомий чат: назва + довантаження. Якщо нічого не змінилось — gateway не турбуємо. */
+/** A known chat: title + top-up. If nothing changed, we do not bother the gateway. */
 async function syncExisting(chat: ChatRow, s: ListRow) {
   syncTitle(chat, s)
   const mark = getSyncMark(chat.id)
   const count = s.message_count ?? -1
   if (mark && !mark.rebuild && mark.msgCount === count) return
-  // Нова сесія чи перебудова — повна історія; відома — лише остання сторінка (watermark відріже зібране).
-  // msg_count=-1 (хвіст пропущено — хід ще виконується) теж повна: остання сторінка може не
-  // дістати до watermark-рядка, інакше хвіст імпортувався б без user-рядка (злийплені ходи).
+  // A new session or a rebuild — full history; a known one — only the last page (the watermark cuts off what we have).
+  // msg_count=-1 (tail skipped — a turn is still running) also means full: the last page may not
+  // reach the watermark row, otherwise the tail would be imported without a user row (glued turns).
   const full = !mark || mark.rebuild || mark.msgCount === -1
   const rows = await readHistory(chat.sessionId, full ? 'full' : 'latest')
   const resume = await gateway.rpc<{ running?: boolean; messages?: SnapMsg[] }>('session.resume', { session_id: chat.sessionId }, 60_000)
@@ -169,8 +169,8 @@ async function syncExisting(chat: ChatRow, s: ListRow) {
   const local = listMessages(chat.id)
   let res: ImportRes
   if (mark?.rebuild) {
-    // Чи є в чата власні ходи веб-чату (submission_id user-рядків gateway ∈ локальні id повідомлень)?
-    // Такі чати не перебудовуємо — їхні повідомлення створені тут і містять точний текст.
+    // Does the chat have its own web-chat turns (gateway user-row submission_id ∈ local message ids)?
+    // We do not rebuild such chats — their messages were created here and hold the exact text.
     const localIds = new Set(local.map((m) => m.id))
     const hasOwnTurns = rows.some(
       (r) => r.role === 'user' && r.display_metadata?.submission_id && localIds.has(r.display_metadata.submission_id),
@@ -178,7 +178,7 @@ async function syncExisting(chat: ChatRow, s: ListRow) {
     if (hasOwnTurns) {
       res = backfill(chat.id, rows, msgIdByRow, mark.lastRowId, local, running)
     } else {
-      // Одноразова перебудова: стару локальну копію прибрано, усе переносимо із gateway знову.
+      // One-time rebuild: the old local copy was removed, we transfer everything from the gateway again.
       deleteMessagesFrom(chat.id, 0)
       emitChatReset(chat.id)
       res = importTurns(chat.id, rows, msgIdByRow, { skipTail: running })
@@ -186,8 +186,8 @@ async function syncExisting(chat: ChatRow, s: ListRow) {
   } else {
     res = backfill(chat.id, rows, msgIdByRow, mark?.lastRowId ?? 0, local, running)
   }
-  // Якщо хвіст пропущено (хід виконується) — пишемо msg_count=-1: наступний цикл обов'язково
-  // переробить чат, навіть коли завершення ходу не додало нових рядків (лічильник не змінився б).
+  // If the tail was skipped (a turn is running) — we write msg_count=-1: the next cycle will definitely
+  // redo the chat, even when the turn finishing added no new rows (the counter would not have changed).
   setSyncMark(chat.id, chat.sessionId, res.maxRowId, res.skippedTail ? -1 : count)
   if (res.imported > 0) {
     if (res.lastTs) updateChat(chat.id, { updatedAt: Math.max(res.lastTs, chat.updatedAt) })
@@ -195,7 +195,7 @@ async function syncExisting(chat: ChatRow, s: ListRow) {
   }
 }
 
-/** Довантаження відомого чата: тільки ходи, яких тут ще немає. */
+/** Topping up a known chat: only the turns that are not here yet. */
 function backfill(
   chatId: string,
   rows: HistRow[],
@@ -214,42 +214,42 @@ function backfill(
 type ImportRes = { imported: number; maxRowId: number; lastTs: number; skippedTail: boolean }
 
 /**
- * Перенести рядки історії у повідомлення чату. Рядки діляться на ходи за user-рядками; кожен хід
- * стає парою user + assistant (з parts: текст і інструменти чергуються, як у живого ходу).
- * Рядки без user-рядка («голова» стиснутої розмови чи власні кроки Hermes) — окремим assistant.
+ * Transfer history rows into chat messages. Rows are split into turns by user rows; each turn
+ * becomes a user + assistant pair (with parts: text and tools alternate, as in a live turn).
+ * Rows without a user row (the "head" of a compressed conversation or Hermes' own steps) — as a separate assistant.
  */
 function importTurns(
   chatId: string,
   rows: HistRow[],
   msgIdByRow: Map<number, string>,
   opts: {
-    /** Імпортувати лише після цього row_id gateway (0 = все). */
+    /** Import only after this gateway row_id (0 = everything). */
     afterRowId?: number
-    /** Hоди, які вже є в чаті (власні ходи веб-чату — за submission_id). */
+    /** Turns already in the chat (own web-chat turns — by submission_id). */
     knownIds?: Set<string>
-    /** Тексти відповідей, які вже є в чаті (дедуп «осиротілих» ходів без user-рядка). */
+    /** Reply texts already in the chat (dedup of "orphaned" turns without a user row). */
     knownTexts?: Set<string>
-    /** Сесія працює: останній (ще не завершений) хід не імпортувати. */
+    /** The session is running: do not import the last (not yet finished) turn. */
     skipTail?: boolean
-    /** Локальні повідомлення чату: хід, який уже «оживив» живий шлях, замінюємо на місці. */
+    /** Local chat messages: a turn the live path already "brought to life" is replaced in place. */
     localMessages?: MessageRow[]
   },
 ): ImportRes {
   const afterRowId = opts.afterRowId ?? 0
-  // Відрізати вже синхронізовану частину: усе до watermark-рядка включно.
+  // Cut off the already synced part: everything up to and including the watermark row.
   let start = 0
   if (afterRowId > 0) {
     start = rows.findIndex((r) => typeof r.row_id === 'number' && r.row_id > afterRowId)
     if (start < 0) return { imported: 0, maxRowId: afterRowId, lastTs: 0, skippedTail: false }
   }
   const fresh = rows.slice(start)
-  // Групування у ходи: кожен user-рядок починає новий хід; усе до першого user-рядка — «голова».
+  // Grouping into turns: each user row starts a new turn; everything before the first user row is the "head".
   const groups: HistRow[][] = []
   for (const r of fresh) {
     if (r.role === 'user' || !groups.length) groups.push([r])
     else groups[groups.length - 1]!.push(r)
   }
-  // Часи гарантовано не спадні (у gateway-рядка може не бути timestamp).
+  // Timestamps are guaranteed non-decreasing (a gateway row may have no timestamp).
   let cursor = 0
   const ms = (r: HistRow) => {
     if (typeof r.timestamp === 'number' && r.timestamp > 0) cursor = Math.max(cursor, Math.round(r.timestamp * 1000))
@@ -262,7 +262,7 @@ function importTurns(
   for (let gi = 0; gi < groups.length; gi++) {
     const g = groups[gi]!
     if (gi === groups.length - 1 && opts.skipTail) {
-      skippedTail = true // хід ще виконується — донесемо наступним разом
+      skippedTail = true // the turn is still running — we will bring it next time
       break
     }
     const userRow = g.find((r) => r.role === 'user')
@@ -271,10 +271,10 @@ function importTurns(
     if (userRow) {
       const sub = userRow.display_metadata?.submission_id
       if (sub && opts.knownIds?.has(sub)) {
-        maxRowId = Math.max(maxRowId, groupMax) // уже є в чаті — лише рухаємо watermark
+        maxRowId = Math.max(maxRowId, groupMax) // already in the chat — we only advance the watermark
         continue
       }
-      // runId = message_id gateway: retry та branch в імпортованому чаті працюють як у живого.
+      // runId = the gateway message_id: retry and branch work in an imported chat as in a live one.
       const runId = msgIdByRow.get(userRow.row_id ?? -1) ?? null
       const userTs = ms(userRow)
       insertMsg(chatId, 'user', userRow.text ?? '', [], runId, userTs, userTs)
@@ -284,11 +284,11 @@ function importTurns(
       imported++
       lastTs = Math.max(lastTs, finishedAt)
     } else {
-      // Без user-рядка: «голова» стиснутої розмови або власний крок Hermes (/goal, cron-продовження).
+      // No user row: the "head" of a compressed conversation or Hermes' own step (/goal, cron continuation).
       const { parts, answer } = buildParts(g)
       const key = answer.trim()
       if ((!parts.length && !answer) || (key && opts.knownTexts?.has(key))) {
-        maxRowId = Math.max(maxRowId, groupMax) // нема що показувати, або вже є в чаті
+        maxRowId = Math.max(maxRowId, groupMax) // nothing to show, or already in the chat
         continue
       }
       const firstTs = ms(g[0]!)
@@ -302,8 +302,8 @@ function importTurns(
   return { imported, maxRowId, lastTs, skippedTail }
 }
 
-/** Кроки ходу → parts повідомлення assistant: текст і інструменти чергуються, як у живого ходу.
- *  Останній текст стає text повідомлення (як finish() у live.ts) — кінцеві text-parts прибрано. */
+/** Turn steps → parts of the assistant message: text and tools alternate, as in a live turn.
+ *  The last text becomes the message's text (like finish() in live.ts) — trailing text-parts are removed. */
 function buildParts(g: HistRow[]): { parts: Part[]; answer: string } {
   const parts: Part[] = []
   let answer = ''
@@ -322,7 +322,7 @@ function buildParts(g: HistRow[]): { parts: Part[]; answer: string } {
         preview: r.context || '',
         status: 'done',
       }
-      // Проекція лишає result лише в кількох інструментів (write_file/patch/…) — обрізаємо, як живий хід.
+      // The projection leaves result only in a few tools (write_file/patch/…) — we truncate it, as in a live turn.
       if (typeof r.content === 'string' && r.content) part.result = r.content.slice(0, 600)
       parts.push(part)
     }
@@ -361,9 +361,9 @@ function insertMsg(
 }
 
 /**
- * Публікація відповіді ходу. Якщо живий шлях уже «оживив» цей хід (часткове повідомлення, створене
- * під час його виконання — session.resume підписує міст на сесію), оновлюємо його на місці:
- * id і позиція в чаті лишаються, вміст стає повним. Інакше вставляємо нове повідомлення.
+ * Publishing a turn's reply. If the live path already "brought this turn to life" (a partial message created
+ * while it was running — session.resume subscribes the bridge to the session), we update it in place:
+ * the id and position in the chat stay, the content becomes complete. Otherwise we insert a new message.
  */
 function publishAssistant(
   chatId: string,
@@ -396,7 +396,7 @@ function publishAssistant(
   if (parts.length || answer) insertMsg(chatId, 'assistant', answer, parts, runId, createdAt, to)
 }
 
-/** Назву з gateway підтягуємо до вже існуючого чату — перейменовані людиною не чіпаємо. */
+/** We pull the title from the gateway into an already existing chat — ones renamed by a person are left alone. */
 function syncTitle(chat: ChatRow, s: ListRow) {
   if (!s.title) return
   if (chat.titleSource === 'user' || chat.title === s.title) return
@@ -404,7 +404,7 @@ function syncTitle(chat: ChatRow, s: ListRow) {
   emitChat(chat.id)
 }
 
-/** Нова сесія → чат: створюємо рядок і переносимо всю історію з кроками. */
+/** New session → chat: we create a row and transfer the whole history with steps. */
 async function importSession(s: ListRow) {
   const rows = await readHistory(s.id!, 'full')
   const resume = await gateway.rpc<{ running?: boolean; messages?: SnapMsg[] }>('session.resume', { session_id: s.id! }, 60_000)
@@ -415,7 +415,7 @@ async function importSession(s: ListRow) {
   const id = newId()
   createChat(id, s.id!, null, 'native')
   const res = importTurns(id, rows, msgIdByRow, { skipTail: !!resume.running })
-  // updated_at = остання активність: імпортовані чати стають у список на своєму місці.
+  // updated_at = last activity: imported chats take their place in the list.
   updateChat(id, {
     ...(s.title ? { title: s.title, titleSource: 'hermes' } : {}),
     updatedAt: res.lastTs || (s.started_at ? Math.round(s.started_at * 1000) : Date.now()),

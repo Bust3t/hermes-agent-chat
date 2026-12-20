@@ -1,4 +1,4 @@
-// Файли, які Hermes надсилає в чат: тег MEDIA:<шлях> (як у Telegram) або окремий рядок із шляхом до файлу.
+// Files Hermes sends into the chat: the MEDIA:<path> tag (as in Telegram) or a standalone line holding a file path.
 import { randomBytes } from 'node:crypto'
 import { constants, existsSync, realpathSync, rmSync, statSync } from 'node:fs'
 import { copyFile, mkdir, rm } from 'node:fs/promises'
@@ -10,7 +10,7 @@ import { HERMES_HOME } from './config.ts'
 
 const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 
-/** Більші файли не копіюємо: зберігаємо шлях і віддаємо оригінал за тимчасовим посиланням. */
+/** Larger files are not copied: we store the path and serve the original through a temporary link. */
 const REF_FROM = 25 * 1024 * 1024
 const MAX_FILE = 200 * 1024 * 1024 * 1024
 
@@ -90,9 +90,9 @@ export const mimeOf = (name: string) => MIME[extname(name).toLowerCase()] ?? 'ap
 
 
 const HOME = homedir()
-/** Секрети не віддаємо, навіть якщо модель про них згадала. */
-// Файли із секретами, які Hermes ніколи не прикріпить, навіть якщо його про це попросить чужа сторінка.
-// Прапорець i: диск macOS не розрізняє регістр, тож /.SSH/ — те саме, що /.ssh/.
+/** Secrets are never served, even if the model mentioned them. */
+// Files with secrets that Hermes will never attach, even if a foreign page asks it to.
+// The i flag: the macOS filesystem is case-insensitive, so /.SSH/ is the same as /.ssh/.
 const DENY = [
   /\/\.ssh\//i,
   /\/\.gnupg\//i,
@@ -121,7 +121,7 @@ function usable(p: string): string | null {
   const asked = resolve(p.startsWith('~/') ? join(HOME, p.slice(2)) : p)
   let full: string
   try {
-    // Справжній шлях: посилання /tmp/x.txt → ~/.ssh/id_ed25519 не обійде заборону.
+    // The real path: a /tmp/x.txt symlink → ~/.ssh/id_ed25519 will not get around the ban.
     full = realpathSync(asked)
   } catch {
     return null
@@ -138,15 +138,15 @@ function usable(p: string): string | null {
 
 // MEDIA:/path, MEDIA: `/path with spaces`, MEDIA:"/path"
 const TAG_RE = /MEDIA:\s*(?:`([^`\n]+)`|"([^"\n]+)"|'([^'\n]+)'|(\S+))/g
-// Рядок, що складається лише з абсолютного шляху (можливо в лапках, коді чи як посилання).
+// A line consisting only of an absolute path (possibly in quotes, in code or as a link).
 const LINE_RE = /^[ \t>*_-]*[`"'(<]?((?:~|\/)[^\n`"'<>()]*?\.[A-Za-z0-9]{1,5})[`"')>]?[ \t*_.]*$/gm
-// Шлях без пробілів у кінці рядка: «Архів готовий: /…/cards.zip». Межа перед ним — пробіл, двокрапка чи тире.
+// A path without spaces at the end of a line: "Archive ready: /…/cards.zip". The boundary before it is a space, a colon or a dash.
 const TAIL_RE = /(^|[\s:—–])[`"']?((?:~\/|\/)[^\s`"'<>()]+\.[A-Za-z0-9]{1,5})[`"']?[.,;!?]*[ \t]*$/gm
-// Так чіпляємо лише «результати» (архіви, документи, медіа). Текстові файли в кінці речення — це зазвичай
-// звіт про роботу («оновив …/SKILL.md»), а не файл для людини; їх і далі чіпляє MEDIA: чи окремий рядок.
+// We attach only "results" this way (archives, documents, media). Text files at the end of a sentence are usually
+// a work report ("updated …/SKILL.md"), not a file for the person; those are still attached by MEDIA: or a standalone line.
 const TAIL_SKIP = new Set(['.md', '.txt', '.json', '.html'])
 
-/** Шукає файли у відповіді. Повертає шляхи і текст без службових рядків. */
+/** Finds files in a reply. Returns the paths and the text without the service lines. */
 export function extractMedia(text: string): { paths: string[]; text: string } {
   const found: string[] = []
   const add = (p: string) => {
@@ -155,7 +155,7 @@ export function extractMedia(text: string): { paths: string[]; text: string } {
     return Boolean(full)
   }
   let out = text.replace(TAG_RE, (all, a, b, c, d) => (add(a ?? b ?? c ?? d) ? '' : all))
-  // Шлях окремим рядком прибираємо лише тоді, коли такий файл справді є і його відомо, як показати.
+  // A standalone path line is removed only when such a file really exists and we know how to show it.
   out = out.replace(LINE_RE, (all, p: string) => (MIME[extname(p).toLowerCase()] && add(p) ? '' : all))
   out = out.replace(TAIL_RE, (all, lead: string, p: string) => {
     const ext = extname(p).toLowerCase()
@@ -166,11 +166,11 @@ export function extractMedia(text: string): { paths: string[]; text: string } {
 }
 
 /**
- * Файл для чату. Невеликий копіюємо (на APFS це миттєвий клон), щоб він жив, навіть якщо Hermes його прибере.
- * Великий лишаємо на місці й пам'ятаємо шлях: завантажується оригінал за тимчасовим посиланням.
+ * A file for the chat. Small ones are copied (on APFS that is an instant clone) so it survives even if Hermes removes it.
+ * Large ones stay where they are and we remember the path: the original is downloaded through a temporary link.
  *
- * Копія робиться у фоні, а до її готовності файл віддається з оригіналу. Синхронне копіювання блокувало
- * весь сервер: macOS, наприклад, тримає open() у «Завантаженнях», поки на екрані не дозволять доступ.
+ * The copy is made in the background, and until it is ready the file is served from the original. A synchronous copy would block
+ * the whole server: macOS, for example, holds open() in "Downloads" until access is allowed on screen.
  */
 export function importFile(path: string): Attachment {
   const id = randomBytes(9).toString('base64url')
@@ -188,10 +188,10 @@ async function copyIn(id: string, path: string, name: string) {
     await mkdir(dir, { recursive: true })
     const dest = join(dir, name)
     await copyFile(path, dest, constants.COPYFILE_FICLONE)
-    // Чат могли видалити, поки йшла копія: тоді вона нікому не потрібна.
+    // The chat may have been deleted while the copy was running: then nobody needs it.
     if (!setUploadPath(id, dest)) await rm(dir, { recursive: true, force: true })
   } catch (err) {
-    console.warn(`[media] не вдалося скопіювати ${path}, лишається оригінал: ${(err as Error).message}`)
+    console.warn(`[media] could not copy ${path}, keeping the original: ${(err as Error).message}`)
     await rm(dir, { recursive: true, force: true }).catch(() => {})
   }
 }
@@ -204,25 +204,25 @@ export function collectMedia(text: string): { attachments: Attachment[]; text: s
     try {
       if (existsSync(p)) attachments.push(importFile(p))
     } catch (err) {
-      console.warn(`[media] не вдалося скопіювати ${p}: ${(err as Error).message}`)
+      console.warn(`[media] could not copy ${p}: ${(err as Error).message}`)
     }
   }
   return { attachments, text: attachments.length ? cleaned : text }
 }
 
 /**
- * Чистка сховища файлів. Файли видаленого чату прибираються одразу (minAge 0),
- * а завантажені, але не надіслані — через добу. Резервних копій немає навмисно.
+ * File storage cleanup. Files of a deleted chat are removed immediately (minAge 0),
+ * while uploaded but unsent ones after a day. There are deliberately no backups.
  */
 export function sweepUploads(minAgeMs = 24 * 3600_000, only?: Set<string>) {
   let freed = 0
   for (const u of orphanUploads(minAgeMs)) {
     if (only && !only.has(u.id)) continue
     const dir = dirname(u.path)
-    // Лише наші теки data/uploads/<id>/, нічого поза сховищем.
+    // Only our data/uploads/<id>/ folders, nothing outside the storage.
     if (resolve(dir).startsWith(resolve(UPLOAD_DIR) + '/')) rmSync(dir, { recursive: true, force: true })
     deleteUploadRow(u.id)
     freed += u.size
   }
-  if (freed) console.log(`[media] прибрано ${(freed / 1024 / 1024).toFixed(1)} МБ файлів без чату`)
+  if (freed) console.log(`[media] freed ${(freed / 1024 / 1024).toFixed(1)} MB of files without a chat`)
 }

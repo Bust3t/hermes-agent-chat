@@ -1,6 +1,6 @@
-// Голос: розпізнавання записів із поля вводу й озвучка відповідей засобами Hermes (див. voice.py).
-// Обробник — один довгоживучий процес у середовищі Hermes: модель Whisper лишається завантаженою між
-// записами, а після 10 хвилин тиші процес завершується й звільняє пам'ять.
+// Voice: recognising recordings from the input box and speaking replies with Hermes facilities (see voice.py).
+// The handler is one long-lived process in the Hermes environment: the Whisper model stays loaded between
+// recordings, and after 10 minutes of silence the process exits and frees the memory.
 import { type ChildProcessWithoutNullStreams, execFile, spawn } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { existsSync, statSync } from 'node:fs'
@@ -17,7 +17,7 @@ const SCRIPT = join(import.meta.dirname, 'voice.py')
 const TMP = join(DATA_DIR, 'tmp')
 const SPEECH = join(DATA_DIR, 'speech')
 const IDLE = 10 * 60_000
-/** Скільки тримати озвучені відповіді. */
+/** How long to keep spoken replies. */
 const SPEECH_TTL = 14 * 24 * 3600_000
 export const MAX_RECORDING = 25 * 1024 * 1024
 export const MAX_SPEECH_CHARS = 20_000
@@ -54,7 +54,7 @@ async function worker(): Promise<ChildProcessWithoutNullStreams> {
     for (const p of pending.values()) p.reject(new Error(why))
     pending.clear()
   }
-  c.on('exit', () => gone('обробник голосу завершився'))
+  c.on('exit', () => gone('the voice handler exited'))
   c.on('error', (e) => gone(e.message))
   child = c
   return c
@@ -68,7 +68,7 @@ async function call(req: Record<string, unknown>, timeoutMs: number): Promise<Re
     return await new Promise<Reply>((resolve, reject) => {
       const timer = setTimeout(() => {
         pending.delete(id)
-        reject(new Error('Hermes не відповів вчасно'))
+        reject(new Error('Hermes did not respond in time'))
       }, timeoutMs)
       pending.set(id, {
         resolve: (r) => (clearTimeout(timer), resolve(r)),
@@ -97,30 +97,30 @@ const EXT: Record<string, string> = {
   'video/webm': 'webm',
 }
 
-/** Запис із мікрофона → текст. */
+/** A microphone recording → text. */
 export async function transcribe(audio: Buffer, mime: string): Promise<string> {
   const ext = EXT[mime.split(';')[0]!.trim().toLowerCase()]
-  if (!ext) throw new HttpError(415, 'Такий формат запису не підтримується')
-  if (!audio.length) throw new HttpError(400, 'Порожній запис')
+  if (!ext) throw new HttpError(415, 'This recording format is not supported')
+  if (!audio.length) throw new HttpError(400, 'Empty recording')
   await mkdir(TMP, { recursive: true })
   const file = join(TMP, `voice-${newId()}.${ext}`)
   await writeFile(file, audio)
   try {
     const r = await call({ op: 'stt', path: file }, 180_000)
-    if (r.error) throw new HttpError(502, `Не вдалося розпізнати: ${r.error}`)
+    if (r.error) throw new HttpError(502, `Could not recognise: ${r.error}`)
     return r.text ?? ''
   } catch (err) {
     if (err instanceof HttpError) throw err
-    throw new HttpError(502, `Не вдалося розпізнати: ${(err as Error).message}`)
+    throw new HttpError(502, `Could not recognise: ${(err as Error).message}`)
   } finally {
     await rm(file, { force: true })
   }
 }
 
-/** Текст помилки без ключів API (провайдер може повернути їх частково). */
+/** Error text without API keys (a provider may return them partially). */
 const clean = (e: string) => e.replace(/\b(sk|key|token)[-_][\w*.-]{6,}/gi, '$1-…').slice(0, 200)
 
-/** Markdown → текст для читання вголос: без розмітки, коду й адрес. */
+/** Markdown → text for reading aloud: without markup, code and URLs. */
 export function spokenText(md: string): string {
   return md
     .replace(/```[\s\S]*?```/g, ' ')
@@ -136,7 +136,7 @@ export function spokenText(md: string): string {
     .trim()
 }
 
-/** Голос macOS за мовою тексту: українська, російська чи англійська. */
+/** The macOS voice by the text language: Ukrainian, Russian or English. */
 function macVoice(text: string): string {
   const uk = (text.match(/[іїєґІЇЄҐ]/g) ?? []).length
   const ru = (text.match(/[ыэъёЫЭЪЁ]/g) ?? []).length
@@ -146,7 +146,7 @@ function macVoice(text: string): string {
   return ru > uk ? 'Milena' : 'Lesya'
 }
 
-/** Запасна озвучка голосом macOS (say), якщо озвучка Hermes не працює: локально й без ключів. */
+/** Fallback speech with the macOS voice (say) when Hermes speech does not work: local and key-free. */
 async function saySpeech(text: string, out: string): Promise<string> {
   const input = `${out}.txt`
   await writeFile(input, spokenText(text))
@@ -158,16 +158,16 @@ async function saySpeech(text: string, out: string): Promise<string> {
   return out
 }
 
-/** Озвучка Hermes нещодавно не вдалась: якийсь час одразу беремо запасну. */
+/** Hermes speech failed recently: for a while we take the fallback right away. */
 let hermesTtsFailedAt = 0
 
 const MIME: Record<string, string> = { mp3: 'audio/mpeg', ogg: 'audio/ogg', opus: 'audio/ogg', wav: 'audio/wav', m4a: 'audio/mp4', aac: 'audio/aac', flac: 'audio/flac' }
 const inflight = new Map<string, Promise<string>>()
 
-/** Озвучка тексту відповіді: файл у кеші (за повідомленням і текстом) або щойно створений. */
+/** Speaking a reply text: a cached file (by message and text) or a freshly created one. */
 export async function speech(messageId: string, text: string): Promise<{ path: string; mime: string }> {
-  if (!text.trim()) throw new HttpError(400, 'Немає тексту для озвучки')
-  if (text.length > MAX_SPEECH_CHARS) throw new HttpError(413, 'Відповідь задовга для озвучки')
+  if (!text.trim()) throw new HttpError(400, 'There is no text to speak')
+  if (text.length > MAX_SPEECH_CHARS) throw new HttpError(413, 'The reply is too long to speak')
   const key = `${messageId}-${createHash('sha256').update(text).digest('hex').slice(0, 12)}`
   let job = inflight.get(key)
   if (!job) {
@@ -181,13 +181,13 @@ export async function speech(messageId: string, text: string): Promise<{ path: s
         try {
           const r = await call({ op: 'tts', text, out: join(SPEECH, `${key}.mp3`) }, 300_000)
           if (!r.error && r.files?.length) return r.files[0]!
-          error = r.error ?? 'порожній результат'
+          error = r.error ?? 'empty result'
         } catch (err) {
           error = (err as Error).message
         }
-        if (!mac) throw new HttpError(502, `Не вдалося озвучити: ${clean(error)}`)
+        if (!mac) throw new HttpError(502, `Could not speak: ${clean(error)}`)
         hermesTtsFailedAt = Date.now()
-        console.warn(`voice: озвучка Hermes не вдалась (${clean(error)}), читаю голосом macOS`)
+        console.warn(`voice: Hermes speech failed (${clean(error)}), reading with the macOS voice`)
       }
       return saySpeech(text, join(SPEECH, `${key}.m4a`))
     })().finally(() => inflight.delete(key))
@@ -198,13 +198,13 @@ export async function speech(messageId: string, text: string): Promise<{ path: s
     path = await job
   } catch (err) {
     if (err instanceof HttpError) throw err
-    throw new HttpError(502, `Не вдалося озвучити: ${(err as Error).message}`)
+    throw new HttpError(502, `Could not speak: ${(err as Error).message}`)
   }
-  if (!existsSync(path)) throw new HttpError(502, 'Озвучка не збереглась')
+  if (!existsSync(path)) throw new HttpError(502, 'The audio was not saved')
   return { path, mime: MIME[path.split('.').pop()!.toLowerCase()] ?? 'audio/mpeg' }
 }
 
-/** Прибрати старі озвучки (раз на добу з index.ts). */
+/** Remove old audio files (once a day from index.ts). */
 export async function sweepSpeech() {
   let files: string[]
   try {
@@ -218,7 +218,7 @@ export async function sweepSpeech() {
     try {
       if (statSync(p).mtimeMs < old) await rm(p, { force: true })
     } catch {
-      /* уже немає */
+      /* gone already */
     }
   }
 }

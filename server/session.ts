@@ -1,4 +1,4 @@
-// Вхід єдиного користувача: config.yaml, сесійні cookie, ліміти невдалих спроб.
+// Single-user sign-in: config.yaml, session cookies, limits on failed attempts.
 import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto'
 import { existsSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import type { IncomingMessage } from 'node:http'
@@ -14,20 +14,20 @@ type Config = { username: string; password: string; allowPassword: boolean }
 let configCache: { mtime: number; value: Config } | null = null
 
 /**
- * Логін і пароль єдиного користувача — у config.yaml поруч із package.json (не в git).
- * Файл перечитується, лише коли змінився: правка пароля діє без перезапуску.
+ * The single user login and password live in config.yaml next to package.json (not in git).
+ * The file is re-read only when it changed: editing the password takes effect without a restart.
  */
 export function loadConfig(): Config {
-  if (!existsSync(CONFIG_FILE)) throw new Error(`Немає ${CONFIG_FILE}: створи його з полями username і password (див. config.example.yaml)`)
+  if (!existsSync(CONFIG_FILE)) throw new Error(`Missing ${CONFIG_FILE}: create it with the fields username and password (see config.example.yaml)`)
   const mtime = statSync(CONFIG_FILE).mtimeMs
   if (configCache?.mtime === mtime) return configCache.value
   const c = parseYaml(readFileSync(CONFIG_FILE, 'utf8')) as (Partial<Config> & { allow_password?: unknown }) | null
   if (!c?.username || !c?.password) {
-    // Файл на півдорозі збереження: лишаємо попередні дані, якщо вони були.
+    // The file is halfway through being saved: we keep the previous data if there was any.
     if (configCache) return configCache.value
-    throw new Error('config.yaml: потрібні username і password')
+    throw new Error('config.yaml: username and password are required')
   }
-  // allow_password: true — аварійний вхід за паролем, навіть якщо в чаті ввімкнено «лише ключі».
+  // allow_password: true — emergency password sign-in, even if "passkeys only" is enabled in the chat.
   const value = { username: String(c.username), password: String(c.password), allowPassword: c.allow_password === true }
   configCache = { mtime, value }
   return value
@@ -40,12 +40,12 @@ const SECRET = readFileSync(SECRET_FILE, 'utf8').trim()
 const sign = (payload: string) => createHmac('sha256', SECRET).update(payload).digest('base64url')
 
 /**
- * Cookie входу: <id сесії>.<підпис>. Сесія живе в базі, тож вихід її справді відкликає.
- * Пароль входить у підпис: зміна пароля в config.yaml розлогінює всі пристрої.
+ * The sign-in cookie: <session id>.<signature>. The session lives in the database, so signing out really revokes it.
+ * The password is part of the signature: changing the password in config.yaml logs out all devices.
  */
 const cookieMac = (id: string) => sign(`${id}|${loadConfig().password}`)
 
-/** id сесії з cookie, якщо вона дійсна. */
+/** The session id from the cookie, if it is valid. */
 export function sessionId(req: IncomingMessage): string | null {
   const raw = req.headers.cookie?.match(/(?:^|;\s*)chat_session=([^;]+)/)?.[1]
   if (!raw) return null
@@ -62,14 +62,14 @@ export function sessionId(req: IncomingMessage): string | null {
 
 export const authed = (req: IncomingMessage) => sessionId(req) !== null
 
-/** Порівняння без витоку довжини й часу. */
+/** Comparison without leaking length or timing. */
 export function same(a: string, b: string) {
   const x = createHmac('sha256', SECRET).update(a).digest()
   const y = createHmac('sha256', SECRET).update(b).digest()
   return timingSafeEqual(x, y)
 }
 
-/** Нова сесія і cookie для неї. */
+/** A new session and a cookie for it. */
 export function loginCookie(req: IncomingMessage) {
   const id = randomBytes(24).toString('base64url')
   createLoginSession(id, Date.now() + SESSION_DAYS * 86400_000, String(req.headers['user-agent'] ?? '').slice(0, 200), clientIp(req))
@@ -79,15 +79,15 @@ export function loginCookie(req: IncomingMessage) {
 
 export const LOGOUT_COOKIE = 'chat_session=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0'
 
-// ---------- Ліміти невдалих спроб ----------
+// ---------- Failed attempt limits ----------
 
-/** З однієї адреси: після 5 помилок — хвилина паузи. Мапа обмежена, щоб її не можна було роздути. */
+/** Per address: after 5 failures — a one-minute pause. The map is bounded so it cannot be blown up. */
 const fails = new Map<string, { n: number; until: number; at: number }>()
 const MAX_TRACKED = 5000
 
 /**
- * Загальний ліміт невдалих входів з усіх адрес разом, збережений у базі: перебір з багатьох IP
- * чи через перезапуски сервера не допоможе. 20 помилок за 15 хв — вхід за паролем стоїть 15 хв.
+ * A global limit on failed logins across all addresses, kept in the database: brute-forcing from many IPs
+ * or across server restarts will not help. 20 failures in 15 min — password sign-in is blocked for 15 min.
  */
 const GLOBAL_FAILS = 20
 const GLOBAL_WINDOW = 15 * 60_000
@@ -100,14 +100,14 @@ function globalState() {
   }
 }
 
-/** Кинути 429, якщо з цієї адреси (чи загалом, для пароля) забагато невдалих спроб. */
+/** Throw 429 if this address (or overall, for the password) has too many failed attempts. */
 export function checkAttempts(req: IncomingMessage, password = false) {
   const f = fails.get(clientIp(req))
-  if (f && f.until > Date.now()) throw new HttpError(429, 'Забагато спроб. Спробуй за хвилину.')
+  if (f && f.until > Date.now()) throw new HttpError(429, 'Too many attempts. Try again in a minute.')
   if (!password) return
   const g = globalState()
   if ((g.n ?? 0) >= GLOBAL_FAILS && Date.now() - (g.start ?? 0) < GLOBAL_WINDOW) {
-    throw new HttpError(429, 'Забагато невдалих спроб. Вхід за паролем призупинено на 15 хвилин.')
+    throw new HttpError(429, 'Too many failed attempts. Password sign-in is paused for 15 minutes.')
   }
 }
 

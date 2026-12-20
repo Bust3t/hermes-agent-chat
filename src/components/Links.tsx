@@ -5,7 +5,7 @@ import { t } from '../i18n/index.ts'
 import { answerUrls, findUrls, shortUrl, splitLinks, youtubeId } from '../links.ts'
 import type { LinkPreview } from '../shared.ts'
 
-/** Звідки брати картки: у чаті — із сервера, на сторінці спільного доступу — з уже готового знімка. */
+/** Where to get cards from: in the chat — from the server, on the share page — from the ready-made snapshot. */
 export const PreviewContext = createContext<(url: string) => Promise<LinkPreview>>(unfurl)
 
 const hostOf = (url: string) => {
@@ -16,7 +16,7 @@ const hostOf = (url: string) => {
   }
 }
 
-/** Текст повідомлення, у якому адреси стають посиланнями. */
+/** Message text in which addresses become links. */
 export function LinkText({ text }: { text: string }) {
   return (
     <>
@@ -50,8 +50,8 @@ function YouTubeCard({ url, p }: { url: string; p: LinkPreview | null }) {
     <div className={`yt-card ${yt.short ? 'is-short' : ''}`}>
       <div className="yt-frame">
         {playing ? (
-          // YouTube не грає вбудоване відео без Referer (помилка 153), а сторінка чату віддає його лише своїм:
-          // для цього фрейму — тільки домен чату, без шляху.
+          // YouTube won't play an embedded video without a Referer (error 153), and the chat page serves it only to its own:
+          // for this frame — only the chat domain, without the path.
           <iframe
             src={src}
             title={p?.title ?? 'YouTube'}
@@ -60,25 +60,25 @@ function YouTubeCard({ url, p }: { url: string; p: LinkPreview | null }) {
             allowFullScreen
           />
         ) : (
-          <button type="button" className="yt-thumb" aria-label={t('Відтворити відео')} onClick={() => setPlaying(true)}>
+          <button type="button" className="yt-thumb" aria-label={t('Play video')} onClick={() => setPlaying(true)}>
             <img
               src={thumb}
               alt=""
               loading="lazy"
               referrerPolicy="no-referrer"
-              // Якщо великої обкладинки немає, YouTube віддає сіру заглушку 120×90.
+              // If there is no large thumbnail, YouTube serves a grey 120×90 placeholder.
               onLoad={(e) => e.currentTarget.naturalWidth <= 120 && thumb !== fallback && setThumb(fallback)}
               onError={() => thumb !== fallback && setThumb(fallback)}
             />
             <span className="yt-play">
               <Play size={22} fill="currentColor" />
             </span>
-            {yt.start ? <span className="yt-start">{t('з {time}', { time: fmtTime(yt.start) })}</span> : null}
+            {yt.start ? <span className="yt-start">{t('at {time}', { time: fmtTime(yt.start) })}</span> : null}
           </button>
         )}
       </div>
       <a className="yt-meta" href={url} target="_blank" rel="noreferrer noopener">
-        <span className="yt-title">{p?.title ?? (p ? t('Відео на YouTube') : ' ')}</span>
+        <span className="yt-title">{p?.title ?? (p ? t('Video on YouTube') : ' ')}</span>
         <span className="yt-channel">
           <span className="yt-logo" aria-hidden>
             <Play size={8} fill="currentColor" />
@@ -90,7 +90,7 @@ function YouTubeCard({ url, p }: { url: string; p: LinkPreview | null }) {
   )
 }
 
-/** Кілька карток поспіль — усі з мініатюрами: дві-три великі картинки підряд забивають екран. */
+/** Several cards in a row — all with thumbnails: two or three large images in a row fill the screen. */
 function LinkCard({ url, p, many }: { url: string; p: LinkPreview | null; many: boolean }) {
   const [imgOk, setImgOk] = useState(true)
   const [iconOk, setIconOk] = useState(true)
@@ -146,7 +146,7 @@ function Preview({ url, many = false }: { url: string; many?: boolean }) {
   return youtubeId(url) ? <YouTubeCard url={url} p={p} /> : <LinkCard url={url} p={p} many={many} />
 }
 
-/** Картки для посилань з повідомлення (до трьох), під бульбашкою. */
+/** Cards for links from a message (up to three), under the bubble. */
 export function LinkPreviews({ text }: { text: string }) {
   const urls = findUrls(text, 3)
   if (!urls.length) return null
@@ -159,7 +159,7 @@ export function LinkPreviews({ text }: { text: string }) {
   )
 }
 
-/** Джерело у відповіді: значок сайту й домен, назва сторінки — у підказці. */
+/** Source in an answer: the site's icon and domain, the page title in the tooltip. */
 function SourceChip({ url }: { url: string }) {
   const resolve = useContext(PreviewContext)
   const [p, setP] = useState<LinkPreview | null>(null)
@@ -181,8 +181,8 @@ function SourceChip({ url }: { url: string }) {
 }
 
 /**
- * Посилання з відповіді Hermes: відео — картками з плеєром, одне-два посилання — картками,
- * а три й більше (типово для досліджень) — компактним рядком «Джерела», щоб не захаращувати відповідь.
+ * Links from Hermes' answer: videos — as cards with a player, one or two links — as cards,
+ * and three or more (typical for research) — as a compact "Sources" row, so as not to clutter the answer.
  */
 export function AnswerLinks({ text }: { text: string }) {
   const { videos, links, total } = answerUrls(text)
@@ -196,7 +196,7 @@ export function AnswerLinks({ text }: { text: string }) {
         ? links.map((u) => <Preview key={u} url={u} many={links.length > 1} />)
         : links.length > 2 && (
             <div className="sources">
-              <span className="sources-label">{t('Джерела · {n}', { n: total })}</span>
+              <span className="sources-label">{t('Sources · {n}', { n: total })}</span>
               <div className="sources-row">
                 {links.map((u) => (
                   <SourceChip key={u} url={u} />

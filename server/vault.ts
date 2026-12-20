@@ -1,5 +1,5 @@
-// База знань: Obsidian-сховище, куди пише Hermes. Читаємо нотатки, розв'язуємо [[вікі-посилання]],
-// рахуємо зворотні посилання і стежимо за змінами, щоб показувати нове наживо.
+// Knowledge base: the Obsidian vault Hermes writes into. We read notes, resolve [[wiki links]],
+// count backlinks and watch for changes so new content shows up live.
 import { readFileSync, statSync, watch } from 'node:fs'
 import { readFile, readdir, stat } from 'node:fs/promises'
 import { basename, dirname, extname, join, relative, resolve, sep } from 'node:path'
@@ -8,8 +8,8 @@ import { DATA_DIR } from './db.ts'
 import { VAULT_PATH } from './config.ts'
 
 /**
- * Сховище — VAULT_PATH із .env чату; не задано — бази знань немає. На macOS у iCloud Drive службу чату
- * не пускають, тому, якщо служба vault-mirror дзеркалить саме це сховище, читаємо її копію (data/vault/<назва>).
+ * The vault is VAULT_PATH from the chat .env; if unset — there is no knowledge base. On macOS, iCloud Drive does not let the chat service in,
+ * so if the vault-mirror service mirrors this very vault, we read its copy (data/vault/<name>).
  */
 function vaultPath(): string {
   if (!VAULT_PATH) return ''
@@ -17,19 +17,19 @@ function vaultPath(): string {
     const mirror = JSON.parse(readFileSync(join(DATA_DIR, 'vault', '.mirror.json'), 'utf8')) as { source?: string }
     if (mirror.source && resolve(mirror.source) === VAULT_PATH) return join(DATA_DIR, 'vault', basename(VAULT_PATH))
   } catch {
-    /* служба дзеркала не встановлена */
+    /* the mirror service is not installed */
   }
   return VAULT_PATH
 }
 
 const VAULT = vaultPath()
-/** Чи увімкнена база знань (задано VAULT_PATH). */
+/** Whether the knowledge base is enabled (VAULT_PATH is set). */
 export const VAULT_ENABLED = VAULT !== ''
 const SKIP = new Set(['.obsidian', '.trash', '.git', 'node_modules'])
 const ASSET_EXT = new Set(['.png', '.jpg', '.jpeg', '.gif', '.webp', '.svg', '.pdf', '.mp3', '.m4a', '.wav', '.mp4', '.txt', '.json', '.csv', '.tsv', '.xml'])
 
 export type NoteMeta = {
-  path: string // відносний шлях з .md
+  path: string // relative path with .md
   title: string
   folder: string
   mtime: number
@@ -40,14 +40,14 @@ export type NoteMeta = {
 type Note = NoteMeta & {
   body: string
   frontmatter: Record<string, unknown> | null
-  links: string[] // сирі цілі [[...]] без псевдоніма й заголовка
+  links: string[] // raw [[...]] targets without the alias and heading
 }
 
 const notes = new Map<string, Note>()
 const assets = new Map<string, { path: string; mtime: number; size: number }>()
 let lastScan = 0
 
-// ---------- Розбір ----------
+// ---------- Parsing ----------
 
 const WIKILINK = /(!?)\[\[([^\]|#^]+)(#[^\]|]*)?(?:\|([^\]]*))?\]\]/g
 
@@ -92,12 +92,12 @@ function parse(rel: string, text: string, st: { mtimeMs: number; size: number })
 }
 
 let scanning: Promise<void> | null = null
-/** Чи вдалося хоч раз прочитати сховище (macOS може не пускати процес у iCloud Drive). */
+/** Whether the vault could be read at least once (macOS may keep the process out of iCloud Drive). */
 let readable = false
 
 /**
- * Пересканувати сховище. Усе асинхронно: якщо macOS тримає доступ до iCloud Drive, сервер не зависає,
- * а лише база знань лишається порожньою. Перечитуються тільки змінені файли.
+ * Rescan the vault. Everything is asynchronous: if macOS holds back iCloud Drive access, the server does not hang,
+ * only the knowledge base stays empty. Only changed files are re-read.
  */
 function scan(): Promise<void> {
   if (!VAULT_ENABLED) return Promise.resolve()
@@ -135,7 +135,7 @@ function scan(): Promise<void> {
             try {
               notes.set(rel, parse(rel, await readFile(full, 'utf8'), st))
             } catch {
-              /* файл ще не докачався з iCloud */
+              /* the file has not finished downloading from iCloud */
             }
           }
         } else if (ASSET_EXT.has(ext)) {
@@ -155,15 +155,15 @@ function scan(): Promise<void> {
   return scanning
 }
 
-/** Свіжий індекс: чекаємо на сканування не довше 3 с, щоб запит ніколи не зависав. */
+/** A fresh index: we wait for the scan no longer than 3 s so a request never hangs. */
 async function fresh() {
   if (Date.now() - lastScan < 5000 && !scanning) return
   await Promise.race([scan(), new Promise((r) => setTimeout(r, 3000))])
 }
 
-// ---------- Посилання ----------
+// ---------- Links ----------
 
-/** Як Obsidian: [[Назва]] — нотатка з такою назвою файлу (найкоротший шлях), [[папка/Назва]] — точний шлях. */
+/** Like Obsidian: [[Name]] — the note with that file name (shortest path), [[folder/Name]] — the exact path. */
 export function resolveLink(target: string): string | null {
   const t = target.trim().replace(/\.md$/i, '')
   if (!t) return null
@@ -177,7 +177,7 @@ export function resolveLink(target: string): string | null {
     }
   }
   if (best) return best
-  // Вкладення: ![[картинка.png]]
+  // Attachments: ![[image.png]]
   for (const a of assets.keys()) if (a.toLowerCase() === lower || a.toLowerCase().endsWith(`/${lower}`)) return a
   return null
 }
@@ -187,7 +187,7 @@ function backlinks(path: string) {
   for (const n of notes.values()) {
     if (n.path === path) continue
     if (!n.links.some((l) => resolveLink(l) === path)) continue
-    // Фрагмент тексту навколо першого посилання.
+    // A text snippet around the first link.
     let snippet = ''
     for (const m of n.body.matchAll(WIKILINK)) {
       if (resolveLink(m[2]!) !== path) continue
@@ -203,7 +203,7 @@ function backlinks(path: string) {
   return out.sort((a, b) => a.title.localeCompare(b.title, 'uk'))
 }
 
-// ---------- Публічне API ----------
+// ---------- Public API ----------
 
 const meta = ({ path, title, folder, mtime, size, tags }: Note): NoteMeta => ({ path, title, folder, mtime, size, tags })
 
@@ -266,7 +266,7 @@ export async function graph() {
   return { nodes, edges }
 }
 
-/** Безпечний повний шлях до файлу сховища (вкладення для ![[...]]). */
+/** A safe absolute path to a vault file (attachments for ![[...]]). */
 export function vaultFile(rel: string): string | null {
   if (!VAULT_ENABLED) return null
   const full = resolve(VAULT, rel)
@@ -275,12 +275,12 @@ export function vaultFile(rel: string): string | null {
   return full
 }
 
-/** Стежимо за сховищем: Hermes щось записав — оновлюємо індекс і кажемо вкладкам. */
+/** We watch the vault: Hermes wrote something — we refresh the index and tell the tabs. */
 export async function watchVault(onChange: (paths: string[]) => void) {
   if (!VAULT_ENABLED) return
   await scan()
   if (!readable) {
-    console.warn(`[vault] сховище недоступне або порожнє: ${VAULT}. Повторю за хвилину.`)
+    console.warn(`[vault] the vault is unavailable or empty: ${VAULT}. Retrying in a minute.`)
     setTimeout(() => void watchVault(onChange), 60_000).unref()
     return
   }
@@ -298,13 +298,13 @@ export async function watchVault(onChange: (paths: string[]) => void) {
         const changed = [...pending].filter((p) => p.endsWith('.md'))
         pending = new Set()
         lastScan = 0
-        // Сканування, що вже йде, могло прочитати файл до зміни: чекаємо його і скануємо ще раз.
+        // A scan already in progress may have read the file before the change: we wait for it and scan once more.
         void (scanning ?? Promise.resolve()).then(scan).then(() => {
           if (changed.length) onChange(changed)
         })
       }, 700)
     })
   } catch (err) {
-    console.warn(`[vault] не вдалося стежити за сховищем: ${(err as Error).message}`)
+    console.warn(`[vault] could not watch the vault: ${(err as Error).message}`)
   }
 }

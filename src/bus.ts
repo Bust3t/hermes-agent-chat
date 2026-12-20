@@ -1,23 +1,23 @@
-// Типізовані події між далекими частинами інтерфейсу: посилання у відповіді Hermes відкривають нотатку,
-// задачу чи сторінку, а обробляє це App. emit каже, чи хтось обробив подію: на публічній сторінці
-// спільного чату обробників немає, і посилання поводяться як звичайні.
+// Typed events between distant parts of the interface: links in a Hermes reply open a note,
+// a task or a page, and App handles that. emit says whether anyone handled the event: on the public
+// shared chat page there are no handlers, and links behave like ordinary ones.
 
 type Events = {
-  /** Відкрити налаштування задачі за розкладом. */
+  /** Open the settings of a scheduled task. */
   job: string
-  /** Відкрити нотатку бази знань за шляхом. */
+  /** Open a knowledge base note by path. */
   kbnote: string
-  /** Посилання obsidian:// з відповіді. */
+  /** An obsidian:// link from a reply. */
   obsidian: string
-  /** Перейти на сторінку застосунку (/c/…, /jobs/…, /kb/…). */
+  /** Go to an app page (/c/…, /jobs/…, /kb/…). */
   navigate: string
-  /** Сесія закінчилась: показати вхід. */
+  /** The session has ended: show the sign-in screen. */
   unauthorized: undefined
-  /** Почав грати аудіоплеєр з цим id: інші ставлять на паузу. */
+  /** An audio player with this id started playing: the others pause. */
   'audio-play': string
-  /** Відкрити файл (PDF, картинку, текст) у переглядачі поверх чату. */
+  /** Open a file (PDF, image, text) in the viewer over the chat. */
   file: import('./viewer.ts').ViewFile
-  /** Прокрутити розмову до повідомлення (чи його вкладення) й підсвітити (з «Ресурсів чату»). */
+  /** Scroll the conversation to a message (or its attachment) and highlight it (from the chat resources). */
   reveal: { id: string; att?: string }
 }
 

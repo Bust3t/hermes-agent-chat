@@ -1,12 +1,12 @@
-// Розклад cron-задач: опис людською мовою, редагування і відносний час.
+// Schedule of cron tasks: description in human language, editing and relative time.
 import type { Job, JobSchedule } from './shared.ts'
 import { currentLang, t } from './i18n/index.ts'
 
-export const DAYS = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Нд'] as const
-const EVERY_DAY = ['Щопонеділка', 'Щовівторка', 'Щосереди', 'Щочетверга', 'Щоп’ятниці', 'Щосуботи', 'Щонеділі']
-const MONTHS = ['січня', 'лютого', 'березня', 'квітня', 'травня', 'червня', 'липня', 'серпня', 'вересня', 'жовтня', 'листопада', 'грудня']
+export const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'] as const
+const EVERY_DAY = ['Every Monday', 'Every Tuesday', 'Every Wednesday', 'Every Thursday', 'Every Friday', 'Every Saturday', 'Every Sunday']
+const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
 
-/** cron: 0 = неділя (і 7 теж), у нас індекс 0 = понеділок. */
+/** cron: 0 = Sunday (7 as well), here index 0 = Monday. */
 const cronDayToIdx = (d: number) => (d + 6) % 7
 const idxToCronDay = (i: number) => (i + 1) % 7
 
@@ -22,11 +22,11 @@ export type Draft =
   | { mode: 'cron'; expr: string }
 
 export const MODES: { mode: Draft['mode']; label: string }[] = [
-  { mode: 'daily', label: 'Щодня' },
-  { mode: 'weekdays', label: 'Будні' },
-  { mode: 'days', label: 'Дні тижня' },
-  { mode: 'interval', label: 'Інтервал' },
-  { mode: 'once', label: 'Один раз' },
+  { mode: 'daily', label: 'Daily' },
+  { mode: 'weekdays', label: 'Weekdays' },
+  { mode: 'days', label: 'Days of week' },
+  { mode: 'interval', label: 'Interval' },
+  { mode: 'once', label: 'Once' },
   { mode: 'cron', label: 'Cron' },
 ]
 
@@ -70,7 +70,7 @@ export function toDraft(s: JobSchedule | undefined): Draft {
   return { mode: 'days', time, days: c.days }
 }
 
-/** Рядок розкладу у форматі, який розуміє Hermes (cron, `every Nm`, ISO-час). */
+/** A schedule string in the format Hermes understands (cron, `every Nm`, ISO time). */
 export function fromDraft(d: Draft): string {
   const [h, m] = 'time' in d ? d.time.split(':').map(Number) : [0, 0]
   switch (d.mode) {
@@ -94,41 +94,41 @@ export function fromDraft(d: Draft): string {
 }
 
 export function draftValid(d: Draft): string | null {
-  if ('time' in d && !/^\d{2}:\d{2}$/.test(d.time)) return t('Вкажи час')
-  if (d.mode === 'days' && !d.days.length) return t('Обери хоча б один день')
-  if (d.mode === 'interval' && !(d.every >= 1)) return t('Інтервал має бути більшим за нуль')
-  if (d.mode === 'once' && !(new Date(d.at).getTime() > Date.now())) return t('Обери час у майбутньому')
-  if (d.mode === 'cron' && d.expr.trim().split(/\s+/).length < 5) return t('Cron-вираз має 5 полів')
+  if ('time' in d && !/^\d{2}:\d{2}$/.test(d.time)) return t('Enter a time')
+  if (d.mode === 'days' && !d.days.length) return t('Pick at least one day')
+  if (d.mode === 'interval' && !(d.every >= 1)) return t('Interval must be greater than zero')
+  if (d.mode === 'once' && !(new Date(d.at).getTime() > Date.now())) return t('Pick a time in the future')
+  if (d.mode === 'cron' && d.expr.trim().split(/\s+/).length < 5) return t('A cron expression has 5 fields')
   return null
 }
 
 function describeDays(days: number[]) {
   if (days.length === 1) return t(EVERY_DAY[days[0]!]!)
-  if (days.join() === '0,1,2,3,4') return t('По буднях')
-  if (days.join() === '5,6') return t('На вихідних')
+  if (days.join() === '0,1,2,3,4') return t('On weekdays')
+  if (days.join() === '5,6') return t('On weekends')
   return days.map((d) => t(DAYS[d]!)).join(', ')
 }
 
 function describeCron(expr: string): string {
   const c = simpleCron(expr)
   if (c) {
-    const at = t('о {time}', { time: hhmm(c.h, c.m) })
-    if (c.days === 'all' || c.days.length === 7) return t('Щодня {at}', { at })
+    const at = t('at {time}', { time: hhmm(c.h, c.m) })
+    if (c.days === 'all' || c.days.length === 7) return t('Daily {at}', { at })
     return `${describeDays(c.days)} ${at}`
   }
-  // «0 8-16 * * 3» → щосереди щогодини з 08:00 до 16:00
+  // "0 8-16 * * 3" → every Wednesday, hourly from 08:00 to 16:00
   const f = expr.trim().split(/\s+/)
   const range = f.length === 5 ? /^(\d+)-(\d+)$/.exec(f[1]!) : null
   if (range && /^\d+$/.test(f[0]!) && f[2] === '*' && f[3] === '*') {
     const days = f[4] === '*' ? null : parseDays(f[4]!)
-    const span = t('щогодини з {from} до {to}', { from: hhmm(Number(range[1]), Number(f[0])), to: hhmm(Number(range[2]), Number(f[0])) })
+    const span = t('hourly from {from} to {to}', { from: hhmm(Number(range[1]), Number(f[0])), to: hhmm(Number(range[2]), Number(f[0])) })
     return days ? `${describeDays(days)} ${span}` : span[0]!.toUpperCase() + span.slice(1)
   }
-  if (f.length === 5 && /^\*\/(\d+)$/.test(f[0]!) && f.slice(1).every((x) => x === '*')) return t('Кожні {n} хв', { n: f[0]!.slice(2) })
+  if (f.length === 5 && /^\*\/(\d+)$/.test(f[0]!) && f.slice(1).every((x) => x === '*')) return t('Every {n} min', { n: f[0]!.slice(2) })
   return `Cron: ${expr}`
 }
 
-/** Українська множина: 1 дія, 2 дії, 5 дій, 21 дія. */
+/** Ukrainian plural: 1 day, 2 days, 5 days, 21 days. */
 export function plural(n: number, one: string, few: string, many: string) {
   const m10 = n % 10
   const m100 = n % 100
@@ -140,13 +140,13 @@ export function plural(n: number, one: string, few: string, many: string) {
 export function describeSchedule(s: JobSchedule): string {
   if (s.kind === 'interval') {
     const m = s.minutes
-    if (m === 60) return t('Щогодини')
-    if (m === 1440) return t('Щодня')
-    if (m % 1440 === 0) return t('Кожні {n} {form}', { n: m / 1440, form: plural(m / 1440, t('день'), t('дні'), t('днів')) })
-    if (m % 60 === 0) return t('Кожні {n} год', { n: m / 60 })
-    return t('Кожні {n} хв', { n: m })
+    if (m === 60) return t('Hourly')
+    if (m === 1440) return t('Daily')
+    if (m % 1440 === 0) return t('Every {n} {form}', { n: m / 1440, form: plural(m / 1440, t('day'), t('days'), t('days')) })
+    if (m % 60 === 0) return t('Every {n} hours', { n: m / 60 })
+    return t('Every {n} min', { n: m })
   }
-  if (s.kind === 'once') return t('Один раз · {when}', { when: formatDate(new Date(s.run_at), true) })
+  if (s.kind === 'once') return t('Once · {when}', { when: formatDate(new Date(s.run_at), true) })
   return describeCron(s.expr)
 }
 
@@ -171,27 +171,27 @@ function dayDiff(a: Date, b: Date) {
   return Math.round((x - y) / 86400_000)
 }
 
-/** Наступний запуск: якщо час уже настав, Hermes от-от його виконає. */
+/** Next run: if the time has already come, Hermes will run it any moment now. */
 export function nextRun(iso: string | null | undefined, now = Date.now()): string {
-  if (iso && new Date(iso).getTime() <= now) return t('зараз')
+  if (iso && new Date(iso).getTime() <= now) return t('now')
   return relative(iso, now)
 }
 
-/** «через 15 хв», «завтра о 07:20», «вчора о 10:10», «5 листопада, 09:00». */
+/** "in 15 min", "tomorrow at 07:20", "yesterday at 10:10", "5 November, 09:00". */
 export function relative(iso: string | number | null | undefined, now = Date.now()): string {
   if (iso == null || iso === '') return '—'
   const d = new Date(iso)
   if (Number.isNaN(d.getTime())) return '—'
   const diff = d.getTime() - now
-  const at = t('о {time}', { time: hhmm(d.getHours(), d.getMinutes()) })
+  const at = t('at {time}', { time: hhmm(d.getHours(), d.getMinutes()) })
   const days = dayDiff(d, new Date(now))
-  if (diff > 0 && diff < 60_000) return t('менш ніж за хвилину')
-  if (diff > 0 && diff < 3600_000) return t('через {n} хв', { n: Math.round(diff / 60_000) })
-  if (diff <= 0 && diff > -60_000) return t('щойно')
-  if (diff < 0 && diff > -3600_000) return t('{n} хв тому', { n: Math.max(1, Math.round(-diff / 60_000)) })
-  if (days === 0) return t('сьогодні {at}', { at })
-  if (days === 1) return t('завтра {at}', { at })
-  if (days === -1) return t('вчора {at}', { at })
+  if (diff > 0 && diff < 60_000) return t('in less than a minute')
+  if (diff > 0 && diff < 3600_000) return t('in {n} min', { n: Math.round(diff / 60_000) })
+  if (diff <= 0 && diff > -60_000) return t('just now')
+  if (diff < 0 && diff > -3600_000) return t('{n} min ago', { n: Math.max(1, Math.round(-diff / 60_000)) })
+  if (days === 0) return t('today {at}', { at })
+  if (days === 1) return t('tomorrow {at}', { at })
+  if (days === -1) return t('yesterday {at}', { at })
   if (days > 1 && days < 7) {
     const day = t(DAYS[(d.getDay() + 6) % 7]!)
     return `${currentLang() === 'uk' ? day.toLowerCase() : day} ${at}`
@@ -211,26 +211,26 @@ export function jobStatus(j: Job): JobStatus {
 }
 
 export const STATUS_LABEL: Record<JobStatus, string> = {
-  active: 'Активна',
-  paused: 'На паузі',
-  done: 'Виконано',
-  error: 'Помилка',
-  running: 'Виконується',
+  active: 'Active',
+  paused: 'Paused',
+  done: 'Done',
+  error: 'Error',
+  running: 'Running',
 }
 
 export function deliverLabel(j: Pick<Job, 'deliver' | 'origin'>): string {
   const v = (j.deliver || 'local').toLowerCase()
   const platform = (p?: string) =>
-    p ? (p === 'telegram' ? 'Telegram' : p === 'webchat' ? t('Веб-чат') : p[0]!.toUpperCase() + p.slice(1)) : t('туди, звідки створено')
-  if (v === 'local') return t('Лише зберігати')
+    p ? (p === 'telegram' ? 'Telegram' : p === 'webchat' ? t('Web chat') : p[0]!.toUpperCase() + p.slice(1)) : t('where it was created')
+  if (v === 'local') return t('Save only')
   if (v === 'origin') return platform(j.origin?.platform)
   return v.split(',').map((x) => platform(x.split(':')[0])).join(', ')
 }
 
 export function duration(ms: number) {
   const s = Math.round(ms / 1000)
-  if (s < 60) return t('{n} с', { n: s })
+  if (s < 60) return t('{n} s', { n: s })
   const m = Math.round(s / 60)
-  if (m < 60) return t('{n} хв', { n: m })
-  return t('{n} год {m} хв', { n: Math.floor(m / 60), m: m % 60 })
+  if (m < 60) return t('{n} min', { n: m })
+  return t('{n} hr {m} min', { n: Math.floor(m / 60), m: m % 60 })
 }

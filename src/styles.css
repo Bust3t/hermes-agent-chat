@@ -31,7 +31,7 @@
   color-scheme: light;
 }
 
-/* Темна тема: атрибут ставить public/theme.js за налаштуванням (система, світла, темна). */
+/* Dark theme: the attribute is set by public/theme.js according to the setting (system, light, dark). */
 :root[data-scheme='dark'] {
   --bg: #212121;
   --sidebar: #181818;
@@ -74,7 +74,7 @@ body {
   overscroll-behavior: none;
 }
 
-/* Застосунок займає рівно видиму частину екрана (над клавіатурою на iPhone), див. main.tsx. */
+/* The app occupies exactly the visible part of the screen (above the keyboard on iPhone), see main.tsx. */
 #root {
   position: fixed;
   left: 0;
@@ -131,7 +131,7 @@ a {
   }
 }
 
-/* ---------- Кнопки ---------- */
+/* ---------- Buttons ---------- */
 
 .icon-btn {
   display: inline-flex;
@@ -200,7 +200,7 @@ a {
   min-height: 44px;
 }
 
-/* ---------- Каркас ---------- */
+/* ---------- Layout ---------- */
 
 .app {
   display: flex;
@@ -231,7 +231,7 @@ a {
   display: inline-flex;
 }
 
-/* ---------- Бічна панель ---------- */
+/* ---------- Sidebar ---------- */
 
 .sidebar {
   width: 260px;
@@ -461,7 +461,7 @@ a {
   white-space: nowrap;
 }
 
-/* ---------- Меню ---------- */
+/* ---------- Menu ---------- */
 
 .menu {
   position: absolute;
@@ -522,7 +522,7 @@ a {
   max-width: 230px;
 }
 
-/* ---------- Верхня панель і вибір моделі ---------- */
+/* ---------- Top bar and model picker ---------- */
 
 .topbar {
   display: flex;
@@ -616,7 +616,7 @@ a {
   border-color: var(--primary);
 }
 
-/* ---------- Порожній стан ---------- */
+/* ---------- Empty state ---------- */
 
 .welcome {
   flex: 1;
@@ -640,7 +640,7 @@ a {
   width: 100%;
 }
 
-/* ---------- Стрічка повідомлень ---------- */
+/* ---------- Message feed ---------- */
 
 .thread {
   flex: 1;
@@ -796,7 +796,7 @@ a {
   width: 100%;
 }
 
-/* ---------- Аудіо ---------- */
+/* ---------- Audio ---------- */
 
 .audio-card {
   display: flex;
@@ -959,7 +959,7 @@ a {
   margin-top: 2px;
 }
 
-/* ---------- Хід роботи ---------- */
+/* ---------- Activity ---------- */
 
 .activity {
   margin-bottom: 10px;
@@ -976,7 +976,7 @@ a {
   min-width: 0;
 }
 
-/* Довга назва інструмента обрізається, а час і кількість дій лишаються видимими. */
+/* A long tool name is truncated, while the time and the number of actions stay visible. */
 .activity-title {
   min-width: 0;
   overflow: hidden;
@@ -1135,7 +1135,7 @@ button.act-line:hover:not(:disabled) {
   color: var(--text-2);
 }
 
-/* ---------- Запити на рішення ---------- */
+/* ---------- Permission requests ---------- */
 
 .prompt-card {
   margin: 4px 0 12px;
@@ -1485,7 +1485,7 @@ button.act-line:hover:not(:disabled) {
   border-bottom-color: var(--border-strong);
 }
 
-/* Темна тема: атрибут ставить public/theme.js за налаштуванням (система, світла, темна). */
+/* Dark theme: the attribute is set by public/theme.js according to the setting (system, light, dark). */
 :root[data-scheme='dark'] .hljs-keyword,
 :root[data-scheme='dark'] .hljs-selector-tag,
 :root[data-scheme='dark'] .hljs-built_in {
@@ -1531,7 +1531,7 @@ button.act-line:hover:not(:disabled) {
 }
 
 
-/* ---------- Поле вводу ---------- */
+/* ---------- Input field ---------- */
 
 .bottom {
   position: relative;
@@ -1539,7 +1539,7 @@ button.act-line:hover:not(:disabled) {
   flex-shrink: 0;
 }
 
-/* Відкрита клавіатура закриває смугу жестів унизу: відступ під неї вже не потрібен. */
+/* An open keyboard covers the home indicator bar at the bottom: the inset for it is no longer needed. */
 .kb-open .bottom {
   padding-bottom: 8px;
 }
@@ -1758,7 +1758,7 @@ button.act-line:hover:not(:disabled) {
   box-shadow: var(--menu-shadow);
 }
 
-/* ---------- Вхід ---------- */
+/* ---------- Sign-in ---------- */
 
 .login {
   height: 100%;
@@ -1801,7 +1801,7 @@ button.act-line:hover:not(:disabled) {
   font-size: 14px;
 }
 
-/* ---------- Телефон ---------- */
+/* ---------- Phone ---------- */
 
 @media (max-width: 768px) {
   .only-narrow {
@@ -1839,7 +1839,7 @@ button.act-line:hover:not(:disabled) {
   }
 }
 
-/* ---------- Пункт меню «Розклад» ---------- */
+/* ---------- The "Schedule" menu item ---------- */
 
 .nav-row {
   display: flex;
@@ -1867,7 +1867,7 @@ button.act-line:hover:not(:disabled) {
   color: var(--text-2);
 }
 
-/* ---------- Розклад ---------- */
+/* ---------- Schedule ---------- */
 
 .jobs-view {
   flex: 1;
@@ -1886,7 +1886,7 @@ button.act-line:hover:not(:disabled) {
 .jobs-scroll {
   flex: 1;
   overflow-y: auto;
-  /* Сторінка ніколи не їде вбік: широкий елемент прокручується сам або обрізається. */
+  /* The page never moves sideways: a wide element scrolls by itself or is clipped. */
   overflow-x: hidden;
   -webkit-overflow-scrolling: touch;
 }
@@ -2072,7 +2072,7 @@ button.act-line:hover:not(:disabled) {
   color: var(--danger);
 }
 
-/* Розклад: чати із задачами, списки задач */
+/* Schedule: chats with tasks, task lists */
 .chat-card {
   display: flex;
   flex-direction: column;
@@ -2334,7 +2334,7 @@ button.act-line:hover:not(:disabled) {
   transform: rotate(180deg);
 }
 
-/* iOS-перемикач */
+/* iOS switch */
 .switch {
   position: relative;
   width: 51px;
@@ -2424,7 +2424,7 @@ button.act-line:hover:not(:disabled) {
   z-index: 10;
 }
 
-/* Сторінка задачі */
+/* Task page */
 
 .job-page {
   display: flex;
@@ -2605,7 +2605,7 @@ button.act-line:hover:not(:disabled) {
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
 }
 
-/* Сегментований перемикач */
+/* Segmented switch */
 .seg {
   display: inline-flex;
   gap: 2px;
@@ -2727,7 +2727,7 @@ button.act-line:hover:not(:disabled) {
   flex-wrap: wrap;
 }
 
-/* Історія запусків */
+/* Run history */
 .runs {
   margin-top: 10px;
 }
@@ -2798,7 +2798,7 @@ button.act-line:hover:not(:disabled) {
   font-size: 14px;
 }
 
-/* Панель збереження знизу */
+/* Save bar at the bottom */
 .save-bar {
   position: absolute;
   left: 50%;
@@ -2867,7 +2867,7 @@ button.act-line:hover:not(:disabled) {
   }
 }
 
-/* ---------- Сповіщення (нижня шторка) ---------- */
+/* ---------- Notifications (bottom sheet) ---------- */
 
 .sheet-backdrop {
   position: fixed;
@@ -3097,7 +3097,7 @@ button.act-line:hover:not(:disabled) {
   }
 }
 
-/* ---------- Задача в чаті: смужка під заголовком і налаштування ---------- */
+/* ---------- Task in the chat: the strip under the header and the settings ---------- */
 
 .job-bar {
   width: 100%;
@@ -3257,7 +3257,7 @@ button.act-line:hover:not(:disabled) {
   min-width: 0;
 }
 
-/* ---------- Вхід і безпека ---------- */
+/* ---------- Sign-in and security ---------- */
 
 .key-btn {
   gap: 8px;
@@ -3402,7 +3402,7 @@ button.act-line:hover:not(:disabled) {
   margin-top: 10px;
 }
 
-/* ---------- Меню команд «/» ---------- */
+/* ---------- The "/" command menu ---------- */
 
 .composer-wrap {
   position: relative;
@@ -3483,7 +3483,7 @@ button.act-line:hover:not(:disabled) {
   -webkit-box-orient: vertical;
 }
 
-/* ---------- Повідомлення: команди, редагування, примітки ---------- */
+/* ---------- Messages: commands, editing, notes ---------- */
 
 .bubble.is-command {
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
@@ -3533,7 +3533,7 @@ button.act-line:hover:not(:disabled) {
   color: var(--ok);
 }
 
-/* ---------- Панель мети ---------- */
+/* ---------- Goal panel ---------- */
 
 .goal-bar {
   max-width: 768px;
@@ -3611,7 +3611,7 @@ button.act-line:hover:not(:disabled) {
   padding-bottom: 6px;
 }
 
-/* ---------- Режим чату ---------- */
+/* ---------- Chat mode ---------- */
 
 .mode-picker {
   position: relative;
@@ -3647,7 +3647,7 @@ button.act-line:hover:not(:disabled) {
   background: rgba(37, 99, 235, 0.08);
 }
 
-/* Темна тема: атрибут ставить public/theme.js за налаштуванням (система, світла, темна). */
+/* Dark theme: the attribute is set by public/theme.js according to the setting (system, light, dark). */
 :root[data-scheme='dark'] .mode-chip.is-auto {
   color: #fbbf24;
 }
@@ -3692,14 +3692,14 @@ button.act-line:hover:not(:disabled) {
 }
 
 
-/* ---------- Телефон: меню й шрифти як у застосунку ChatGPT ---------- */
+/* ---------- Phone: menu and fonts like in the ChatGPT app ---------- */
 
 :root {
   --m-side: #f9f9f9;
   --m-btn: #ececec;
 }
 
-/* Темна тема: атрибут ставить public/theme.js за налаштуванням (система, світла, темна). */
+/* Dark theme: the attribute is set by public/theme.js according to the setting (system, light, dark). */
 :root[data-scheme='dark'] {
   --m-side: #000000;
   --m-btn: #262626;
@@ -3716,7 +3716,7 @@ button.act-line:hover:not(:disabled) {
     background: var(--m-side);
   }
 
-  /* Меню лежить під чатом; чат від'їжджає вправо із заокругленням. */
+  /* The menu lies under the chat; the chat slides to the right with rounded corners. */
   .is-narrow .sidebar {
     position: absolute;
     z-index: 1;
@@ -3888,7 +3888,7 @@ button.act-line:hover:not(:disabled) {
     transition: transform 0.12s;
   }
 
-  /* Шапка чату: круглі кнопки, більший шрифт */
+  /* Chat header: round buttons, larger font */
   .topbar {
     height: 60px;
     padding: 0 12px;
@@ -3910,7 +3910,7 @@ button.act-line:hover:not(:disabled) {
     font-size: 16px;
   }
 
-  /* Текст розмови */
+  /* Conversation text */
   .md {
     font-size: 17px;
     line-height: 1.6;
@@ -3938,7 +3938,7 @@ button.act-line:hover:not(:disabled) {
   }
 }
 
-/* Нижні шторки дій (довге натискання на чат, налаштування) */
+/* Bottom action sheets (long press on a chat, settings) */
 .action-sheet {
   padding-bottom: max(18px, env(safe-area-inset-bottom));
 }
@@ -3996,7 +3996,7 @@ button.act-line:hover:not(:disabled) {
   font-size: 18px;
 }
 
-/* ---------- База знань ---------- */
+/* ---------- Knowledge base ---------- */
 
 .kb-search {
   display: flex;
@@ -4129,7 +4129,7 @@ button.act-line:hover:not(:disabled) {
   text-align: center;
 }
 
-/* Нотатка */
+/* Note */
 
 .kb-note {
   max-width: 760px;
@@ -4254,7 +4254,7 @@ button.act-line:hover:not(:disabled) {
   cursor: help;
 }
 
-/* Темна тема: атрибут ставить public/theme.js за налаштуванням (система, світла, темна). */
+/* Dark theme: the attribute is set by public/theme.js according to the setting (system, light, dark). */
 :root[data-scheme='dark'] .md .kb-link,
 :root[data-scheme='dark'] .kb-link {
   color: #a78bfa;
@@ -4329,7 +4329,7 @@ button.act-line:hover:not(:disabled) {
   overflow: hidden;
 }
 
-/* Граф */
+/* Graph */
 
 .kb-graph {
   position: relative;
@@ -4395,7 +4395,7 @@ button.act-line:hover:not(:disabled) {
   }
 }
 
-/* ---------- Модель і зусилля (як у Claude) ---------- */
+/* ---------- Model and effort (like in Claude) ---------- */
 
 .topbar-title {
   font-size: 16px;
@@ -4679,7 +4679,7 @@ button.act-line:hover:not(:disabled) {
   }
 }
 
-/* Поле вводу на телефоні: режим — лише іконкою, модель стискається, кнопка відправки завжди видима. */
+/* Input field on the phone: the mode is an icon only, the model shrinks, the send button is always visible. */
 .mode-chip,
 .mp-btn {
   white-space: nowrap;
@@ -4718,7 +4718,7 @@ button.act-line:hover:not(:disabled) {
   }
 }
 
-/* Посилання на нотатку Obsidian у відповіді Hermes */
+/* Obsidian note link in a Hermes reply */
 .md .note-chip,
 .note-chip {
   display: inline-flex;
@@ -4752,7 +4752,7 @@ button.act-line:hover:not(:disabled) {
   text-decoration: none;
 }
 
-/* Темна тема: атрибут ставить public/theme.js за налаштуванням (система, світла, темна). */
+/* Dark theme: the attribute is set by public/theme.js according to the setting (system, light, dark). */
 :root[data-scheme='dark'] .md .note-chip,
 :root[data-scheme='dark'] .note-chip {
   background: rgba(167, 139, 250, 0.14);
@@ -4760,7 +4760,7 @@ button.act-line:hover:not(:disabled) {
 }
 
 
-/* ---------- Списки чатів ---------- */
+/* ---------- Chat lists ---------- */
 
 .group-with-action {
   display: flex;
@@ -4922,7 +4922,7 @@ button.act-line:hover:not(:disabled) {
   }
 }
 
-/* Картка файлу: тип за розширенням */
+/* File card: type by extension */
 .att-file {
   width: min(100%, 400px);
 }
@@ -4951,7 +4951,7 @@ button.act-line:hover:not(:disabled) {
   font-weight: 500;
 }
 
-/* Сесії входу в «Вхід і безпека» */
+/* Sign-in sessions in "Sign-in and security" */
 .sec-label {
   margin: 22px 4px 8px;
   font-size: 13px;
@@ -4980,7 +4980,7 @@ button.act-line:hover:not(:disabled) {
   opacity: 0.6;
 }
 
-/* ---------- Посилання в повідомленнях ---------- */
+/* ---------- Links in messages ---------- */
 
 .bubble-link {
   color: inherit;
@@ -5280,7 +5280,7 @@ button.act-line:hover:not(:disabled) {
   color: #fff;
 }
 
-/* ---------- Поділитися ---------- */
+/* ---------- Share ---------- */
 
 .topbar-right {
   display: flex;
@@ -5405,7 +5405,7 @@ button.act-line:hover:not(:disabled) {
   gap: 8px;
 }
 
-/* Сторінка спільного чату */
+/* Shared chat page */
 
 .share-page {
   display: flex;
@@ -5499,7 +5499,7 @@ button.act-line:hover:not(:disabled) {
   opacity: 1;
 }
 
-/* ---------- Розмір тексту (Налаштування → Вигляд) ---------- */
+/* ---------- Text size (Settings → Appearance) ---------- */
 
 .thread-inner,
 .kb-note {
@@ -5510,7 +5510,7 @@ button.act-line:hover:not(:disabled) {
   font-size: max(16px, calc(1rem * var(--text-scale, 1)));
 }
 
-/* ---------- Налаштування ---------- */
+/* ---------- Settings ---------- */
 
 .user-row.is-button {
   width: 100%;
@@ -5599,7 +5599,7 @@ button.act-line:hover:not(:disabled) {
   letter-spacing: -0.01em;
 }
 
-/* Телефон: увесь екран */
+/* Phone: full screen */
 
 .settings-page {
   position: fixed;
@@ -5654,7 +5654,7 @@ button.act-line:hover:not(:disabled) {
   margin-top: 6px;
 }
 
-/* Групи й рядки */
+/* Groups and rows */
 
 .set-group {
   margin-bottom: 22px;
@@ -5832,7 +5832,7 @@ button.act-line:hover:not(:disabled) {
   gap: 8px;
 }
 
-/* Модель у налаштуваннях: меню відкривається вниз, щоб не обрізалось угорі вікна */
+/* Model in the settings: the menu opens downwards so that it is not clipped at the top of the window */
 
 .set-model .mp {
   position: relative;
@@ -5844,7 +5844,7 @@ button.act-line:hover:not(:disabled) {
   top: calc(100% + 8px);
 }
 
-/* Тема */
+/* Theme */
 
 .theme-tiles {
   display: grid;
@@ -5939,7 +5939,7 @@ button.act-line:hover:not(:disabled) {
   font-weight: 500;
 }
 
-/* Розмір тексту */
+/* Text size */
 
 .text-size {
   padding: 12px;
@@ -5984,7 +5984,7 @@ button.act-line:hover:not(:disabled) {
   background: var(--bubble);
 }
 
-/* Особисті інструкції */
+/* Personal instructions */
 
 .set-instructions {
   padding: 12px;
@@ -6023,7 +6023,7 @@ button.act-line:hover:not(:disabled) {
   }
 }
 
-/* ---------- Посилання у відповідях Hermes ---------- */
+/* ---------- Links in Hermes replies ---------- */
 
 .answer-links {
   display: flex;
@@ -6095,7 +6095,7 @@ button.act-line:hover:not(:disabled) {
   text-overflow: ellipsis;
 }
 
-/* ---------- Цитата з відповіді ---------- */
+/* ---------- Quote from a reply ---------- */
 
 .bubble-quote {
   margin: 2px 0 8px;
@@ -6139,7 +6139,7 @@ button.act-line:hover:not(:disabled) {
   }
 }
 
-/* ---------- Повідомлення, які Hermes надіслав сам ---------- */
+/* ---------- Messages Hermes sent on its own ---------- */
 
 .msg-delivered {
   display: inline-flex;
@@ -6161,7 +6161,7 @@ button.act-line:hover:not(:disabled) {
   color: var(--text);
 }
 
-/* ---------- Група «Задачі» в бічній панелі ---------- */
+/* ---------- The "Tasks" group in the sidebar ---------- */
 
 .group-with-icon {
   display: flex;
@@ -6200,7 +6200,7 @@ button.act-line:hover:not(:disabled) {
   color: var(--text-2);
 }
 
-/* ---------- Задачі в розмові (як у ChatGPT) ---------- */
+/* ---------- Tasks in the conversation (like in ChatGPT) ---------- */
 
 .msg-delivered.is-job {
   display: inline-flex;
@@ -6293,7 +6293,7 @@ a.job-action {
   color: inherit;
 }
 
-/* Шторки отримують фокус при відкритті (для клавіатури й читачів екрана), рамка тут не потрібна. */
+/* Sheets receive focus on opening (for the keyboard and screen readers), so no outline is needed here. */
 .sheet:focus {
   outline: none;
 }
@@ -6303,7 +6303,7 @@ a.job-action {
   color: var(--warn);
 }
 
-/* Чат старої версії: замість поля вводу — пояснення. */
+/* Chat of the old version: an explanation instead of the input field. */
 .composer-legacy {
   margin: 0 auto;
   max-width: 760px;
@@ -6332,7 +6332,7 @@ a.job-action {
   margin: 8px 0;
 }
 
-/* ---------- Плагіни ---------- */
+/* ---------- Plugins ---------- */
 
 .plugin-tabs {
   margin: 0 0 14px;
@@ -6623,7 +6623,7 @@ a.job-action {
   color: var(--text-2);
 }
 
-/* Власна прокрутка: .seg-scroll на телефоні навмисно вимкнена (там режими розкладу стають сіткою). */
+/* Own scrollbar: .seg-scroll is deliberately disabled on the phone (there the schedule modes become a grid). */
 .plugin-chips {
   overflow-x: auto;
   margin: 0 -16px 14px;
@@ -6710,7 +6710,7 @@ a.job-action {
   color: var(--text);
 }
 
-/* ---------- Переглядач файлів ---------- */
+/* ---------- File viewer ---------- */
 
 body.viewer-open {
   overflow: hidden;
@@ -6912,9 +6912,9 @@ body.viewer-open {
   color: var(--text-2);
 }
 
-/* Новий чат на телефоні: поле посередині, під привітанням. Коли в нього пишуть, воно опускається вниз до
-   клавіатури, як у розмові: висота застосунку = видима область (--app-h), тож після першого повідомлення
-   поле лишається на тому самому місці. */
+/* New chat on the phone: the field in the middle, under the greeting. When you write in it, it drops down to the
+   keyboard, as in a conversation: the app height = the visible area (--app-h), so after the first message
+   the field stays in the same place. */
 @media (max-width: 768px) {
   .welcome {
     padding: 0 8px 12vh;
@@ -6932,7 +6932,7 @@ body.viewer-open {
   }
 }
 
-/* ---------- Непрочитане ---------- */
+/* ---------- Unread ---------- */
 
 .chat-item.is-unread .chat-title {
   font-weight: 600;
@@ -6977,7 +6977,7 @@ body.viewer-open {
   box-shadow: 0 0 0 2px var(--bg);
 }
 
-/* ---------- Ресурси чату ---------- */
+/* ---------- Chat resources ---------- */
 
 .res-sheet {
   width: min(560px, calc(100% - 32px));
@@ -7120,7 +7120,7 @@ body.viewer-open {
   text-overflow: ellipsis;
 }
 
-/* Повідомлення чи вкладення, до якого перейшли з ресурсів. */
+/* A message or attachment that was jumped to from the resources. */
 .msg.is-flash,
 [data-att].is-flash {
   animation: msg-flash 1.8s ease;
@@ -7139,7 +7139,7 @@ body.viewer-open {
   }
 }
 
-/* ---------- Питання «до речі» ---------- */
+/* ---------- The "by the way" question ---------- */
 
 .send-btn.is-aside {
   width: auto;
@@ -7204,7 +7204,7 @@ body.viewer-open {
   margin-bottom: 0;
 }
 
-/* ---------- Голос ---------- */
+/* ---------- Voice ---------- */
 
 .mic-btn {
   margin-right: 4px;

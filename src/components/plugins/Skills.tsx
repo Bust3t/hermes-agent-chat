@@ -12,22 +12,22 @@ import { Switch } from '../ui/Switch.tsx'
 import { Chips, Empty, LetterIcon, Limited, LoadState, Row, Section, type TabProps, message, useLoad } from './ui.tsx'
 
 const PROVENANCE: Record<NonNullable<Skill['provenance']>, string> = {
-  bundled: 'Разом із Hermes',
-  hub: 'З каталогу',
-  agent: 'Своя',
-  external: 'З іншої папки',
+  bundled: 'Bundled with Hermes',
+  hub: 'From the catalog',
+  agent: 'Custom',
+  external: 'From another folder',
 }
-const TRUST: Record<NonNullable<Skill['trust']>, string> = { builtin: 'Від Hermes', trusted: 'Перевірене джерело', community: 'Спільнота' }
+const TRUST: Record<NonNullable<Skill['trust']>, string> = { builtin: 'From Hermes', trusted: 'Trusted source', community: 'Community' }
 
 /** «autonomous-ai-agents» → «Autonomous ai agents». */
-const categoryLabel = (c: string) => (c ? c.charAt(0).toUpperCase() + c.slice(1).replace(/[-_]+/g, ' ') : t('Інше'))
+const categoryLabel = (c: string) => (c ? c.charAt(0).toUpperCase() + c.slice(1).replace(/[-_]+/g, ' ') : t('Other'))
 
 const matches = (s: Skill, q: string) => {
   const t = q.trim().toLowerCase()
   return !t || [s.name, s.description, s.category].some((x) => x.toLowerCase().includes(t))
 }
 
-/** Звідки навичка: для чужих джерел ще й назва джерела — однакові назви з різних каталогів трапляються часто. */
+/** Where the skill comes from: for foreign sources also the source name — identical names from different catalogs happen often. */
 const subtitle = (s: Skill) => {
   const from = s.provenance ? t(PROVENANCE[s.provenance]) : s.trust ? t(TRUST[s.trust]) : ''
   const where = !s.installed && s.source && s.source !== 'official' ? s.source : ''
@@ -40,13 +40,13 @@ function SkillRow({ skill, onOpen }: { skill: Skill; onOpen: () => void }) {
       icon={<LetterIcon name={skill.name} />}
       title={pluginTitle(skill.name)}
       sub={subtitle(skill)}
-      right={skill.installed ? <span className={`plugin-state ${skill.enabled ? 'is-ok' : 'is-off'}`}>{skill.enabled ? t('Увімкнено') : t('Вимкнено')}</span> : null}
+      right={skill.installed ? <span className={`plugin-state ${skill.enabled ? 'is-ok' : 'is-off'}`}>{skill.enabled ? t('Enabled') : t('Disabled')}</span> : null}
       onOpen={onOpen}
     />
   )
 }
 
-/** Пошук в інших джерелах — мережа, до пів хвилини: чекаємо, поки людина допише. */
+/** Searching other sources is the network, up to half a minute: wait until the person stops typing. */
 function useRemoteSearch(q: string) {
   const [state, setState] = useState<{ q: string; results: Skill[] | null; error: string }>({ q: '', results: null, error: '' })
   useEffect(() => {
@@ -68,7 +68,7 @@ function useRemoteSearch(q: string) {
   return state.q === q.trim() ? state : null
 }
 
-/** Вкладка «Навички»: встановлені скіли, офіційний каталог Hermes і пошук в інших джерелах. */
+/** The "Skills" tab: installed skills, the official Hermes catalog and search in other sources. */
 export function SkillsTab({ q, id, open, close, version }: TabProps) {
   const { data: list, error, reload } = useLoad(api.skills, version)
   const [category, setCategory] = useState('all')
@@ -84,7 +84,7 @@ export function SkillsTab({ q, id, open, close, version }: TabProps) {
   }, [list])
 
   const found = q.trim() ? (list ?? []).filter((s) => matches(s, q)) : null
-  // Зовнішні результати без тих, що вже є в списку (офіційний каталог).
+  // External results without those already in the list (the official catalog).
   const known = new Set((list ?? []).map((s) => s.id))
   const elsewhere = remote?.results?.filter((s) => !known.has(s.id)) ?? []
   const shown = category === 'all' ? groups.catalog : groups.catalog.filter((s) => s.category === category)
@@ -97,13 +97,13 @@ export function SkillsTab({ q, id, open, close, version }: TabProps) {
       {found ? (
         <>
           {found.length > 0 && (
-            <Section title={t('Знайдено {n}', { n: found.length })}>
+            <Section title={t('Found {n}', { n: found.length })}>
               <Limited key={q} items={found} render={row} />
             </Section>
           )}
           {q.trim().length >= 3 && (
             <section className="jobs-section">
-              <h2>{t('В інших джерелах')}</h2>
+              <h2>{t('In other sources')}</h2>
               <div className="plugin-list">
                 {!remote || !remote.results ? (
                   <div className="jobs-loading">
@@ -114,25 +114,25 @@ export function SkillsTab({ q, id, open, close, version }: TabProps) {
                 ) : elsewhere.length ? (
                   elsewhere.map(row)
                 ) : (
-                  <p className="field-hint">{t('Більше ніде не знайшлося.')}</p>
+                  <p className="field-hint">{t('Nothing found elsewhere.')}</p>
                 )}
               </div>
             </section>
           )}
-          {!found.length && q.trim().length < 3 && <Empty>{t('Нічого не знайшлося.')}</Empty>}
+          {!found.length && q.trim().length < 3 && <Empty>{t('Nothing found.')}</Empty>}
         </>
       ) : (
         list && (
           <>
             {groups.installed.length > 0 && (
-              <Section title={t('Встановлені · {n}', { n: groups.installed.length })}>
+              <Section title={t('Installed · {n}', { n: groups.installed.length })}>
                 <Limited items={groups.installed} render={row} step={20} />
               </Section>
             )}
             <section className="jobs-section">
-              <h2>{t('Каталог Hermes · {n}', { n: groups.catalog.length })}</h2>
+              <h2>{t('Hermes catalog · {n}', { n: groups.catalog.length })}</h2>
               <Chips
-                options={[{ value: 'all', label: t('Усі') }, ...groups.categories.map((c) => ({ value: c, label: categoryLabel(c) }))]}
+                options={[{ value: 'all', label: t('All') }, ...groups.categories.map((c) => ({ value: c, label: categoryLabel(c) }))]}
                 value={category}
                 onChange={setCategory}
               />
@@ -148,7 +148,7 @@ export function SkillsTab({ q, id, open, close, version }: TabProps) {
   )
 }
 
-// ---------- Картка навички ----------
+// ---------- Skill card ----------
 
 function SkillSheet({ skill: s, onClose }: { skill: Skill; onClose: () => void }) {
   const [text, setText] = useState<string | null>(null)
@@ -156,7 +156,7 @@ function SkillSheet({ skill: s, onClose }: { skill: Skill; onClose: () => void }
   const [err, setErr] = useState('')
   const [note, setNote] = useState('')
   const [confirm, setConfirm] = useState<'install' | 'remove' | null>(null)
-  // Після дій картка показує новий стан ще до того, як список перечитається.
+  // After an action the card shows the new state even before the list is re-read.
   const [state, setState] = useState({ installed: s.installed, enabled: s.enabled })
 
   const loadText = useCallback(
@@ -187,7 +187,7 @@ function SkillSheet({ skill: s, onClose }: { skill: Skill; onClose: () => void }
       setConfirm(null)
       await api.installSkill(s.id)
       setState({ installed: true, enabled: true })
-      setNote(t('Встановлено. Hermes побачить навичку з наступної відповіді.'))
+      setNote(t('Installed. Hermes will see the skill starting with the next reply.'))
     })
   const toggle = (on: boolean) =>
     run('toggle', async () => {
@@ -202,12 +202,12 @@ function SkillSheet({ skill: s, onClose }: { skill: Skill; onClose: () => void }
 
   const community = s.trust === 'community'
   return (
-    <Sheet title={pluginTitle(s.name)} label={t('Навичка {name}', { name: s.name })} className="plugin-sheet" onClose={onClose}>
+    <Sheet title={pluginTitle(s.name)} label={t('Skill {name}', { name: s.name })} className="plugin-sheet" onClose={onClose}>
       <div className="plugin-badges">
         {s.provenance && <span className="plugin-badge">{t(PROVENANCE[s.provenance])}</span>}
         {s.trust && <span className={`plugin-badge ${community ? '' : 'is-trusted'}`}>{t(TRUST[s.trust])}</span>}
         {s.category && <span className="plugin-badge">{categoryLabel(s.category)}</span>}
-        {s.usage > 0 && <span className="plugin-badge">{t('Використана {n} {word}', { n: s.usage, word: plural(s.usage, t('раз'), t('рази'), t('разів')) })}</span>}
+        {s.usage > 0 && <span className="plugin-badge">{t('Used {n} {word}', { n: s.usage, word: plural(s.usage, t('time'), t('times'), t('times')) })}</span>}
       </div>
       {s.description && <Translatable text={s.description} className="plugin-desc" />}
 
@@ -215,23 +215,22 @@ function SkillSheet({ skill: s, onClose }: { skill: Skill; onClose: () => void }
         (confirm === 'install' ? (
           <div className="form-card">
             <p className="plugin-warn">
-              {t(
-                'Навичка від спільноти. Hermes просканує її перед встановленням і не поставить, якщо знайде небезпечне, але інструкції в ній писали не автори Hermes.',
+              {t('This skill is from the community. Hermes will scan it before installing and will not install it if it finds anything dangerous, but its instructions were not written by the Hermes authors.',
               )}
             </p>
             <div className="plugin-actions">
               <button type="button" className="btn" onClick={() => setConfirm(null)}>
-                {t('Скасувати')}
+                {t('Cancel')}
               </button>
               <button type="button" className="btn btn-primary" onClick={() => void install()}>
-                {t('Встановити')}
+                {t('Install')}
               </button>
             </div>
           </div>
         ) : (
           <button type="button" className="btn btn-primary btn-wide" disabled={!!busy} onClick={() => (community ? setConfirm('install') : void install())}>
             {busy === 'install' ? <Loader2 size={16} className="spin" /> : <Sparkles size={16} />}
-            {t('Встановити')}
+            {t('Install')}
           </button>
         ))}
 
@@ -239,10 +238,10 @@ function SkillSheet({ skill: s, onClose }: { skill: Skill; onClose: () => void }
         <div className="job-sheet-row">
           <Sparkles size={18} />
           <span>
-            <b>{t('Hermes користується')}</b>
-            <small>{state.enabled ? t('Hermes бачить навичку й бере її, коли вона доречна') : t('Вимкнено: Hermes її не бачить')}</small>
+            <b>{t('Hermes uses this')}</b>
+            <small>{state.enabled ? t('Hermes sees the skill and uses it when relevant') : t('Disabled: Hermes does not see it')}</small>
           </span>
-          <Switch on={state.enabled} busy={busy === 'toggle'} disabled={!!busy && busy !== 'toggle'} label={t('Увімкнено')} onChange={(v) => void toggle(v)} />
+          <Switch on={state.enabled} busy={busy === 'toggle'} disabled={!!busy && busy !== 'toggle'} label={t('Enabled')} onChange={(v) => void toggle(v)} />
         </div>
       )}
 
@@ -260,22 +259,22 @@ function SkillSheet({ skill: s, onClose }: { skill: Skill; onClose: () => void }
         s.provenance === 'hub' &&
         (confirm === 'remove' ? (
           <div className="confirm">
-            <span>{t('Видалити навичку «{name}»?', { name: pluginTitle(s.name) })}</span>
+            <span>{t('Delete the skill "{name}"?', { name: pluginTitle(s.name) })}</span>
             <div>
               <button type="button" className="btn" onClick={() => setConfirm(null)}>
-                {t('Скасувати')}
+                {t('Cancel')}
               </button>
               <button type="button" className="btn btn-danger-solid" disabled={busy === 'remove'} onClick={() => void remove()}>
-                {busy === 'remove' ? <Loader2 size={16} className="spin" /> : t('Видалити')}
+                {busy === 'remove' ? <Loader2 size={16} className="spin" /> : t('Delete')}
               </button>
             </div>
           </div>
         ) : (
           <button type="button" className="job-sheet-delete" onClick={() => setConfirm('remove')}>
-            <Trash2 size={16} /> {t('Видалити')}
+            <Trash2 size={16} /> {t('Delete')}
           </button>
         ))}
-      {state.installed && s.provenance === 'bundled' && <p className="field-hint">{t('Ця навичка йде разом із Hermes: її можна вимкнути, але не видалити.')}</p>}
+      {state.installed && s.provenance === 'bundled' && <p className="field-hint">{t('This skill ships with Hermes: you can disable it but not delete it.')}</p>}
 
       {note && <p className="plugin-note">{note}</p>}
       {err && <div className="notif-msg">{err}</div>}

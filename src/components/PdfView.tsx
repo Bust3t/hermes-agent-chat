@@ -1,5 +1,5 @@
-// PDF у переглядачі: PDF.js тягне файл шматками (Range), тож перша сторінка великого PDF з'являється
-// одразу. Сторінки малюються, лише коли вони біля екрана, а далекі звільняють пам'ять (на iPhone її мало).
+// PDF in the viewer: PDF.js fetches the file in chunks (Range), so the first page of a large PDF appears
+// immediately. Pages are drawn only when they are near the screen, and distant ones free memory (the iPhone has little).
 import { Loader2, Minus, Plus } from 'lucide-react'
 import { GlobalWorkerOptions, type PDFDocumentProxy, getDocument } from 'pdfjs-dist'
 import workerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url'
@@ -9,10 +9,10 @@ import type { ViewFile } from '../viewer.ts'
 import { Progress } from './FileViewer.tsx'
 
 GlobalWorkerOptions.workerSrc = workerUrl
-/** JS-декодери JPEG 2000 / JBIG2 (див. vite.config.ts). */
+/** JS decoders for JPEG 2000 / JBIG2 (see vite.config.ts). */
 const DECODERS = import.meta.env.DEV ? '/node_modules/pdfjs-dist/wasm/' : '/pdfjs/'
 const ZOOMS = [1, 1.5, 2, 3]
-/** Більший canvas iOS просто не намалює. */
+/** iOS simply will not draw a larger canvas. */
 const MAX_PIXELS = 16_000_000
 const GAP = 12
 
@@ -54,7 +54,7 @@ function PdfPage({ doc, n, width, ratio, root }: { doc: PDFDocumentProxy; n: num
     return () => {
       alive = false
       task?.cancel()
-      // Сторінка далеко: віддаємо пам'ять canvas.
+      // The page is far away: give back the canvas memory.
       c.width = 0
       c.height = 0
       setDrawn(false)
@@ -86,7 +86,7 @@ export default function PdfView({ file }: { file: ViewFile }) {
   useEffect(() => {
     const task = getDocument({
       url: new URL(file.url, location.href).href,
-      // Шматками по 512 КБ і лише те, що треба: перша сторінка не чекає всього файлу.
+      // In 512 KB chunks and only what is needed: the first page doesn't wait for the whole file.
       rangeChunkSize: 512 * 1024,
       disableAutoFetch: true,
       useWasm: false,
@@ -100,7 +100,7 @@ export default function PdfView({ file }: { file: ViewFile }) {
         setDoc(d)
       })
       .catch((e: Error) => {
-        if (e.name !== 'AbortException') setError(e.name === 'MissingPDFException' || /410/.test(e.message) ? t('Файл переміщено або видалено з сервера') : t('Не вдалося відкрити PDF'))
+        if (e.name !== 'AbortException') setError(e.name === 'MissingPDFException' || /410/.test(e.message) ? t('File moved or deleted from the server') : t('Failed to open PDF'))
       })
     return () => void task.destroy()
   }, [file.url, file.size])
@@ -137,11 +137,11 @@ export default function PdfView({ file }: { file: ViewFile }) {
         <span>
           {page} / {doc.numPages}
         </span>
-        <button type="button" className="icon-btn" disabled={zoom === 0} onClick={() => setZoom(zoom - 1)} aria-label={t('Зменшити')}>
+        <button type="button" className="icon-btn" disabled={zoom === 0} onClick={() => setZoom(zoom - 1)} aria-label={t('Zoom out')}>
           <Minus size={18} />
         </button>
         <span>{Math.round(ZOOMS[zoom]! * 100)}%</span>
-        <button type="button" className="icon-btn" disabled={zoom === ZOOMS.length - 1} onClick={() => setZoom(zoom + 1)} aria-label={t('Збільшити')}>
+        <button type="button" className="icon-btn" disabled={zoom === ZOOMS.length - 1} onClick={() => setZoom(zoom + 1)} aria-label={t('Zoom in')}>
           <Plus size={18} />
         </button>
       </div>

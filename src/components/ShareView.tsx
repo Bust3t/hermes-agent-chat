@@ -7,7 +7,7 @@ import { FileViewerHost } from './FileViewer.tsx'
 import { PreviewContext } from './Links.tsx'
 import { MessageView, TimeSeparator, needsTimeSeparator } from './MessageView.tsx'
 
-/** Сторінка спільного чату (/s/<токен>): без входу, лише перегляд. */
+/** Shared chat page (/s/<token>): no login, view only. */
 export function ShareView({ token }: { token: string }) {
   const [data, setData] = useState<SharedChat | null>(null)
   const [err, setErr] = useState('')
@@ -22,7 +22,7 @@ export function ShareView({ token }: { token: string }) {
       .catch((e: Error) => setErr(e.message))
   }, [token])
 
-  // Картки посилань беремо зі знімка: глядач не змушує сервер ходити в мережу.
+  // Link cards come from the snapshot: the viewer doesn't make the server go to the network.
   const resolve = useMemo(
     () => (url: string) => Promise.resolve<LinkPreview>(data?.previews[url] ?? { url, kind: 'link', failed: true }),
     [data],
@@ -51,12 +51,12 @@ export function ShareView({ token }: { token: string }) {
         </a>
         <span className="share-badge">
           <Eye size={14} />
-          {t('Лише перегляд')}
+          {t('View only')}
         </span>
       </header>
       {err ? (
         <div className="share-empty">
-          <h1>{t('Посилання не працює')}</h1>
+          <h1>{t('This link does not work')}</h1>
           <p>{err}</p>
         </div>
       ) : !data ? (
@@ -68,7 +68,7 @@ export function ShareView({ token }: { token: string }) {
           <div className="thread-inner">
             <div className="share-head">
               <h1>{data.title}</h1>
-              <div className="share-meta">{t('Знімок розмови від {when}', { when: dateTimeFmt({ day: 'numeric', month: 'long', year: 'numeric' }).format(data.sharedAt) })}</div>
+              <div className="share-meta">{t('Conversation snapshot from {when}', { when: dateTimeFmt({ day: 'numeric', month: 'long', year: 'numeric' }).format(data.sharedAt) })}</div>
             </div>
             <PreviewContext.Provider value={resolve}>
               {messages.map((m, i) => (
@@ -78,7 +78,7 @@ export function ShareView({ token }: { token: string }) {
                 </Fragment>
               ))}
             </PreviewContext.Provider>
-            <div className="share-foot">{t('Це копія розмови з Hermes лише для читання. Відповісти чи продовжити її тут не можна.')}</div>
+            <div className="share-foot">{t('This is a read-only copy of the conversation with Hermes. You cannot reply or continue it here.')}</div>
           </div>
         </div>
       )}

@@ -1,8 +1,8 @@
-// Пошук посилань у тексті й розпізнавання YouTube. Без імпортів: файл читає і сервер (Node), і клієнт (Vite).
+// Finding links in text and recognising YouTube. Without imports: the file is read by both the server (Node) and the client (Vite).
 
 const URL_RE = /\bhttps?:\/\/[^\s<>"'`]+/gi
 
-/** Прибрати розділові знаки, що прилипли в кінці («див. https://x.com/a.»), але не дужку з Вікіпедії. */
+/** Remove punctuation stuck to the end ("see https://x.com/a."), but not a Wikipedia bracket. */
 export function trimUrl(raw: string): string {
   let u = raw.replace(/[.,;:!?…»"'\])]+$/, '')
   const rest = raw.slice(u.length)
@@ -10,7 +10,7 @@ export function trimUrl(raw: string): string {
   return u
 }
 
-/** Шматки тексту: звичайний текст і посилання, по черзі. */
+/** Pieces of text: plain text and a link, in order. */
 export function splitLinks(text: string): { text: string; url?: string }[] {
   const out: { text: string; url?: string }[] = []
   let last = 0
@@ -25,7 +25,7 @@ export function splitLinks(text: string): { text: string; url?: string }[] {
   return out
 }
 
-/** Унікальні посилання з тексту, не більше max. */
+/** Unique links from the text, at most max. */
 export function findUrls(text: string, max = 3): string[] {
   const out: string[] = []
   for (const p of splitLinks(text)) {
@@ -41,7 +41,7 @@ function parseTime(t: string): number {
   return m ? Number(m[1] ?? 0) * 3600 + Number(m[2] ?? 0) * 60 + Number(m[3] ?? 0) : 0
 }
 
-/** youtube.com/watch?v=…, youtu.be/…, /shorts/…, /live/… → id відео, час старту і чи це Shorts. */
+/** youtube.com/watch?v=…, youtu.be/…, /shorts/…, /live/… → video id, start time and whether it is a Short. */
 export function youtubeId(url: string): { id: string; start?: number; short: boolean } | null {
   let u: URL
   try {
@@ -63,8 +63,8 @@ export function youtubeId(url: string): { id: string; start?: number; short: boo
 }
 
 /**
- * Посилання з відповіді Hermes (Markdown): з [тексту](адреси) і голі, без коду.
- * Відео YouTube окремо (до трьох), решта — до max у порядку появи.
+ * Links from a Hermes reply (Markdown): from [text](address) and bare ones, without code.
+ * YouTube videos separately (up to three), the rest — up to max in order of appearance.
  */
 export function answerUrls(text: string, max = 10): { videos: string[]; links: string[]; total: number } {
   const noCode = text.replace(/```[\s\S]*?```/g, ' ').replace(/`[^`\n]*`/g, ' ')
@@ -72,7 +72,7 @@ export function answerUrls(text: string, max = 10): { videos: string[]; links: s
   const add = (u: string) => {
     if (u.length <= 2000 && !found.includes(u)) found.push(u)
   }
-  // [текст](https://…) — адреса може мати одну пару дужок (Вікіпедія).
+  // [text](https://…) — the address may contain one pair of brackets (Wikipedia).
   const rest = noCode.replace(/\[[^\]]*\]\((https?:\/\/(?:[^()\s]|\([^()\s]*\))+)\)/gi, (_m, url: string) => {
     add(url)
     return ' '
@@ -91,13 +91,13 @@ export function answerUrls(text: string, max = 10): { videos: string[]; links: s
   return { videos, links: links.slice(0, max), total: links.length }
 }
 
-/** https://www.example.com/a/b?c → example.com/a/b?c, довгі обрізаємо. */
+/** https://www.example.com/a/b?c → example.com/a/b?c, long ones are truncated. */
 export function shortUrl(url: string) {
   const s = url.replace(/^https?:\/\/(www\.)?/i, '').replace(/\/$/, '')
   return s.length > 64 ? `${s.slice(0, 61)}…` : s
 }
 
-/** Посилання з відповіді, які стають картками під нею (як у AnswerLinks): відео і одне-два звичайні. */
+/** Links from a reply that become cards under it (as in AnswerLinks): videos and one or two ordinary ones. */
 export function cardedUrls(text: string): string[] {
   const { videos, links } = answerUrls(text)
   return [...videos, ...(links.length <= 2 ? links : [])]
@@ -106,9 +106,9 @@ export function cardedUrls(text: string): string[] {
 const LIST_ITEM = /^\s*(?:[-*+]|\d+[.)]|>)?\s*$/
 
 /**
- * Голе посилання в кінці рядка, для якого під повідомленням є картка, з тексту прибираємо: картка вже показує
- * і його, і куди воно веде («Ось огляд: https://…» → «Ось огляд:» + картка). Посилання посеред речення,
- * у коді, таблиці чи окремим пунктом списку лишаються.
+ * A bare link at the end of a line that has a card under the message is removed from the text: the card already shows
+ * both it and where it leads ("Here is an overview: https://…" → "Here is an overview:" + card). A link in the middle of a sentence,
+ * in code, a table or as a separate list item stays.
  */
 export function dropCardedUrls(text: string, carded: string[]): string {
   if (!carded.length) return text
@@ -120,7 +120,7 @@ export function dropCardedUrls(text: string, carded: string[]): string {
       out.push(line)
       continue
     }
-    // Знімаємо з кінця рядка посилання з картками одне за одним («А ці дві: https://a https://b»).
+    // We strip links with cards from the end of the line one by one ("And these two: https://a https://b").
     let rest = line
     for (;;) {
       const m = /(^|\s)(https?:\/\/[^\s<>"'`]+)\s*$/.exec(rest)

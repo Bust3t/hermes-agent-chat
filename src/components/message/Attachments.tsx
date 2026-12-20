@@ -1,4 +1,4 @@
-// Вкладення повідомлення: картинки, аудіо, відео, файли з посиланнями на завантаження.
+// Message attachments: images, audio, video, files with download links.
 import { Download, Link2, Loader2 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { isPublicView, uploadUrl } from '../../api.ts'
@@ -9,7 +9,7 @@ import { t } from '../../i18n/index.ts'
 import { openInViewer } from '../../viewer.ts'
 import { AudioPlayer } from '../AudioPlayer.tsx'
 
-/** Файл на сторінці спільного доступу: просте завантаження, а файли, що лишились на сервері, — тільки назва. */
+/** A file on the share page: a plain download, while files that stayed on the server — just the name. */
 function PublicFileCard({ a }: { a: Attachment }) {
   const kind = fileKind(a.name, a.mime)
   const icon = (
@@ -23,7 +23,7 @@ function PublicFileCard({ a }: { a: Attachment }) {
       <span className="att-file-name">{a.name}</span>
       <span className="att-file-meta">
         {kind.label} · {formatSize(a.size)}
-        {a.ref && <span className="att-ref">{t(' · доступний лише власнику')}</span>}
+        {a.ref && <span className="att-ref">{t(' · owner only')}</span>}
       </span>
     </span>
   )
@@ -43,7 +43,7 @@ function PublicFileCard({ a }: { a: Attachment }) {
         {icon}
         {text}
       </a>
-      <a href={`${uploadUrl(a.id)}?download`} download={a.name} className="icon-btn" title={t('Завантажити')} aria-label={t('Завантажити')}>
+      <a href={`${uploadUrl(a.id)}?download`} download={a.name} className="icon-btn" title={t('Download')} aria-label={t('Download')}>
         <Download size={16} />
       </a>
     </div>
@@ -66,7 +66,7 @@ function PrivateFileCard({ a }: { a: Attachment }) {
     clearTimeout(timer.current)
     timer.current = setTimeout(() => setNote(''), 2500)
   }
-  /** Тимчасове посилання (1 год) на оригінал: для великих файлів без копіювання. */
+  /** Temporary link (1 h) to the original: for large files without copying. */
   const link = async () => {
     const d = await request<{ url: string }>('POST', `${uploadUrl(a.id)}/link`)
     return new URL(d.url, location.origin).href
@@ -91,7 +91,7 @@ function PrivateFileCard({ a }: { a: Attachment }) {
     setBusy('copy')
     try {
       await navigator.clipboard.writeText(await link())
-      flashNote(t('Посилання скопійовано, діє 1 годину'))
+      flashNote(t('Link copied, valid for 1 hour'))
     } catch (e) {
       flashNote((e as Error).message)
     } finally {
@@ -111,16 +111,16 @@ function PrivateFileCard({ a }: { a: Attachment }) {
             {note || (
               <>
                 {kind.label} · {formatSize(a.size)}
-                {a.ref && <span className="att-ref">{t(' · на сервері')}</span>}
+                {a.ref && <span className="att-ref">{t(' · on the server')}</span>}
               </>
             )}
           </span>
         </span>
       </a>
-      <button type="button" className="icon-btn" title={t('Копіювати посилання (1 год)')} aria-label={t('Копіювати посилання')} disabled={!!busy} onClick={() => void copy()}>
+      <button type="button" className="icon-btn" title={t('Copy link (valid 1 hour)')} aria-label={t('Copy link')} disabled={!!busy} onClick={() => void copy()}>
         {busy === 'copy' ? <Loader2 size={16} className="spin" /> : <Link2 size={16} />}
       </button>
-      <button type="button" className="icon-btn" title={t('Завантажити')} aria-label={t('Завантажити')} disabled={!!busy} onClick={() => void download()}>
+      <button type="button" className="icon-btn" title={t('Download')} aria-label={t('Download')} disabled={!!busy} onClick={() => void download()}>
         {busy === 'dl' ? <Loader2 size={16} className="spin" /> : <Download size={16} />}
       </button>
     </div>

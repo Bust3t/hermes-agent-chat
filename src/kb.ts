@@ -1,4 +1,4 @@
-// База знань на клієнті: запити й перетворення Obsidian-розмітки в звичайний Markdown.
+// Knowledge base on the client: requests and conversion of Obsidian markup into plain Markdown.
 import { useEffect, useSyncExternalStore } from 'react'
 import type { KbNote, KbNoteFull } from './shared.ts'
 import { t } from './i18n/index.ts'
@@ -6,7 +6,7 @@ import { t } from './i18n/index.ts'
 async function get<T>(path: string): Promise<T> {
   const res = await fetch(path, { credentials: 'same-origin' })
   const data = (await res.json().catch(() => ({}))) as T & { error?: string }
-  if (!res.ok) throw new Error(data.error ?? t('Помилка {status}', { status: res.status }))
+  if (!res.ok) throw new Error(data.error ?? t('Error {status}', { status: res.status }))
   return data
 }
 
@@ -23,14 +23,14 @@ export const notePath = (path: string) => `/kb/n/${path.split('/').map(encodeURI
 
 const IMAGE = /\.(png|jpe?g|gif|webp|svg)$/i
 const CALLOUT: Record<string, string> = {
-  note: 'Примітка', info: 'Інфо', tip: 'Порада', hint: 'Порада', important: 'Важливо', warning: 'Увага', caution: 'Обережно',
-  danger: 'Небезпека', error: 'Помилка', bug: 'Помилка', example: 'Приклад', quote: 'Цитата', abstract: 'Коротко',
-  summary: 'Коротко', todo: 'Зробити', success: 'Готово', question: 'Питання', faq: 'Питання', failure: 'Не вдалося',
+  note: 'Note', info: 'Info', tip: 'Tip', hint: 'Tip', important: 'Important', warning: 'Warning', caution: 'Caution',
+  danger: 'Danger', error: 'Error', bug: 'Error', example: 'Example', quote: 'Quote', abstract: 'Summary',
+  summary: 'Summary', todo: 'To do', success: 'Done', question: 'Question', faq: 'Question', failure: 'Failed',
 }
 
 /**
- * Obsidian → Markdown: [[ціль|текст]] стає посиланням `kb:`, ![[картинка]] — зображенням,
- * > [!note] Заголовок — цитатою з жирним заголовком. Код у ``` не чіпаємо.
+ * Obsidian → Markdown: [[target|text]] becomes a `kb:` link, ![[image]] becomes an image,
+ * > [!note] Title becomes a quote with a bold title. We do not touch code in ```.
  */
 export function obsidianToMarkdown(body: string, links: Record<string, string | null>): string {
   const parts = body.split(/(```[\s\S]*?```)/g)
@@ -56,11 +56,11 @@ export function obsidianToMarkdown(body: string, links: Record<string, string | 
     .join('')
 }
 
-/** Текст фрагмента без розмітки посилань (для зворотних посилань і пошуку). */
+/** Fragment text without link markup (for backlinks and search). */
 export const plainSnippet = (s: string) =>
   s.replace(/!?\[\[([^\]|#]+)(?:#[^\]|]*)?(?:\|([^\]]*))?\]\]/g, (_a, t: string, al?: string) => al ?? t).replace(/[*_`#>]+/g, '')
 
-/** obsidian://open?vault=…&file=Hermes%20Vault%2F… → шлях нотатки у сховищі (або null). */
+/** obsidian://open?vault=…&file=Hermes%20Vault%2F… → the path of the note in the vault (or null). */
 export function obsidianUriToPath(href: string, vaultName: string): string | null {
   if (!href.startsWith('obsidian://')) return null
   try {
@@ -75,12 +75,12 @@ export function obsidianUriToPath(href: string, vaultName: string): string | nul
   }
 }
 
-// ---------- Згадки нотаток у відповідях Hermes ----------
-// Hermes пише «Створено: Gaming/Назва.md» чи [[Назва]]. Якщо така нотатка є в базі знань, згадка стає
-// карткою нотатки, що відкриває її в чаті. Індекс нотаток вантажимо лише коли в тексті є щось схоже.
+// ---------- Mentions of notes in Hermes replies ----------
+// Hermes writes "Created: Gaming/Name.md" or [[Name]]. If such a note exists in the knowledge base, the mention becomes
+// a note card that opens it in the chat. We load the note index only when the text contains something that looks like one.
 
 let index: KbNote[] | null = null
-/** Назва сховища (тека, на яку вказує OBSIDIAN_VAULT_PATH у Hermes) — з сервера, не з коду. */
+/** Vault name (the folder OBSIDIAN_VAULT_PATH points to in Hermes) — from the server, not from the code. */
 let vaultName = ''
 let loadedAt = 0
 let loading: Promise<void> | null = null
@@ -95,7 +95,7 @@ export function loadNoteIndex(maxAgeMs = 60_000) {
       vaultName = r.name || ''
     })
     .catch(() => {
-      index = index ?? [] // немає доступу (сторінка спільного чату) — просто без карток
+      index = index ?? [] // no access (shared chat page) — simply no cards
     })
     .finally(() => {
       loadedAt = Date.now()
@@ -104,7 +104,7 @@ export function loadNoteIndex(maxAgeMs = 60_000) {
     })
 }
 
-/** Hermes змінив нотатки (подія kb): наступне звернення перечитає індекс. */
+/** Hermes changed the notes (kb event): the next access rereads the index. */
 export function invalidateNoteIndex() {
   loadedAt = 0
   if (index) loadNoteIndex()
@@ -123,7 +123,7 @@ export function useNoteIndex(wanted: boolean): KbNote[] | null {
   return notes
 }
 
-/** Нотатка за згадкою: шлях від кореня сховища (з .md чи без), з назвою сховища попереду чи без, або назва. */
+/** A note by a mention: a path from the vault root (with or without .md), with or without the vault name in front, or a name. */
 export function findNote(notes: KbNote[], raw: string, vault = vaultName): KbNote | null {
   let t = raw.trim().replace(/^\/+/, '')
   const at = vault ? t.indexOf(`${vault}/`) : -1
@@ -133,7 +133,7 @@ export function findNote(notes: KbNote[], raw: string, vault = vaultName): KbNot
   const exact = notes.find((n) => n.path.toLowerCase() === withMd)
   if (exact) return exact
   if (lower.includes('/')) return notes.find((n) => n.path.toLowerCase().endsWith(`/${withMd}`)) ?? null
-  // Лише назва (як у [[вікі-посиланні]]): беремо, якщо вона однозначна.
+  // Name only (as in a [[wiki link]]): we take it if it is unambiguous.
   const byName = notes.filter((n) => n.path.toLowerCase().split('/').pop() === withMd || n.title.toLowerCase() === lower)
   return byName.length === 1 ? byName[0]! : null
 }
@@ -142,7 +142,7 @@ const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 const noteLink = (n: KbNote, text?: string) => `[${(text || n.title).replace(/[[\]]/g, '')}](kbnote:${encodeURIComponent(n.path)})`
 
 type Matcher = { pathRe: RegExp | null; byPath: Map<string, KbNote> }
-/** Регулярка зі шляхів усіх нотаток велика: будуємо її раз на індекс, а не на кожен токен відповіді. */
+/** The regex of all note paths is large: we build it once per index, not for every token of a reply. */
 const matchers = new WeakMap<KbNote[], Map<string, Matcher>>()
 
 function matcher(notes: KbNote[], vault: string): Matcher {
@@ -150,9 +150,9 @@ function matcher(notes: KbNote[], vault: string): Matcher {
   if (!byVault) matchers.set(notes, (byVault = new Map()))
   let m = byVault.get(vault)
   if (m) return m
-  // Повні шляхи нотаток, довші першими, щоб «A/B.md» не з'їв частину «A/B.md.bak».
+  // Full note paths, longer ones first, so that "A/B.md" does not swallow part of "A/B.md.bak".
   const paths = notes.map((n) => n.path).filter((p) => p.includes('/') || p.length > 6).sort((a, b) => b.length - a.length)
-  // Перед шляхом може стояти повний шлях до сховища (з пробілами, як «Mobile Documents» в iCloud).
+  // The full path to the vault (with spaces, as in iCloud's "Mobile Documents") may stand before the path.
   const v = vault ? escapeRe(vault) : ''
   const prefix = v ? `(?:(?:~|/Users/|/home/)[^\\n\`"'()]*?${v}/|${v}/)?` : ''
   m = { pathRe: paths.length ? new RegExp(`${prefix}(${paths.map(escapeRe).join('|')})`, 'g') : null, byPath: new Map(notes.map((n) => [n.path, n])) }
@@ -160,7 +160,7 @@ function matcher(notes: KbNote[], vault: string): Matcher {
   return m
 }
 
-/** Згадки нотаток у тексті відповіді → посилання kbnote:. Код у ``` і наявні посилання не чіпаємо. */
+/** Mentions of notes in the reply text → kbnote: links. We do not touch code in ``` or existing links. */
 export function linkifyNotes(text: string, notes: KbNote[] | null, vault = vaultName): string {
   if (!notes?.length || !/\.md\b|\[\[/.test(text)) return text
   const { pathRe, byPath } = matcher(notes, vault)
@@ -168,7 +168,7 @@ export function linkifyNotes(text: string, notes: KbNote[] | null, vault = vault
     .split(/(```[\s\S]*?```|`[^`\n]+`|\[[^\]\n]*\]\([^)\n]*\))/g)
     .map((chunk, i) => {
       if (i % 2 === 1) {
-        // Шлях у `коді` цілком — посилання; інший код і готові посилання лишаємо.
+        // A path inside `code` as a whole is a link; other code and existing links are left alone.
         if (chunk.startsWith('`') && !chunk.startsWith('```')) {
           const n = findNote(notes, chunk.slice(1, -1), vault)
           if (n && /\.md$|\//.test(chunk)) return noteLink(n)

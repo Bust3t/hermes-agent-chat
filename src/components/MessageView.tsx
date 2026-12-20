@@ -1,4 +1,4 @@
-// Повідомлення в розмові: питання користувача й відповідь Hermes з ходом роботи, запитами й вкладеннями.
+// A message in the conversation: the user's question and Hermes' answer with its work log, prompts and attachments.
 import { AlertTriangle, GitBranch, Loader2, MessageCircleQuestion, Pencil, RotateCcw, Target } from 'lucide-react'
 import { createContext, memo, useContext, useMemo, useRef, useState, type ReactNode } from 'react'
 import { isPublicView } from '../api.ts'
@@ -18,14 +18,14 @@ import { ErrorBoundary, MessageFallback } from './ui/ErrorBoundary.tsx'
 
 const ACTIVE = new Set(['queued', 'running', 'stopping'])
 
-// ---------- Дії над повідомленнями ----------
+// ---------- Message actions ----------
 
 /**
- * Дії з повідомленнями. Значення контексту має бути стабільним (міняється лише enabled), інакше кожен токен
- * відповіді перемальовує всі повідомлення розмови в обхід memo.
+ * Message actions. The context value must be stable (only enabled changes), otherwise every answer token
+ * re-renders all the conversation messages, bypassing memo.
  */
 export type MessageActions = {
-  /** Чат можна продовжувати, і Hermes зараз не працює. */
+  /** The chat can be continued, and Hermes is not working right now. */
   enabled: boolean
   retry: (m: Message) => Promise<void>
   edit: (m: Message, text: string) => Promise<void>
@@ -57,7 +57,7 @@ function ActionButton({ label, onClick, children }: { label: string; onClick: ()
   )
 }
 
-/** Цитата з відповіді Hermes на початку повідомлення («> …» рядки) окремо від самого питання. */
+/** A quote from Hermes' answer at the start of the message ("> …" lines), separate from the question itself. */
 function splitQuote(text: string): { quote: string; rest: string } {
   const lines = text.split('\n')
   let i = 0
@@ -83,7 +83,7 @@ function UserMessage({ m }: { m: Message }) {
   const canEdit = Boolean(actions?.enabled && m.turn && m.text && !m.text.startsWith('/'))
   const { quote, rest } = splitQuote(m.text)
   const isCommand = m.text.startsWith('/')
-  // Посилання в кінці, що стало карткою, у бульбашці не дублюємо; повідомлення з одного посилання — сама картка.
+  // A link at the end that became a card is not duplicated in the bubble; a message with a single link — the card itself.
   const shown = useMemo(() => (isCommand ? rest : dropCardedUrls(rest, findUrls(rest, 3))), [rest, isCommand])
 
   if (editing && actions) {
@@ -100,7 +100,7 @@ function UserMessage({ m }: { m: Message }) {
                 setDraft(m.text)
               }}
             >
-              {t('Скасувати')}
+              {t('Cancel')}
             </button>
             <button
               type="button"
@@ -116,7 +116,7 @@ function UserMessage({ m }: { m: Message }) {
                 }
               }}
             >
-              {busy ? <Loader2 size={16} className="spin" /> : t('Надіслати')}
+              {busy ? <Loader2 size={16} className="spin" /> : t('Send')}
             </button>
           </div>
         </div>
@@ -143,7 +143,7 @@ function UserMessage({ m }: { m: Message }) {
         <div className="msg-actions msg-actions-user">
           {canEdit && (
             <ActionButton
-              label={t('Редагувати')}
+              label={t('Edit')}
               onClick={() => {
                 setDraft(m.text)
                 setEditing(true)
@@ -159,14 +159,14 @@ function UserMessage({ m }: { m: Message }) {
   )
 }
 
-// ---------- Асистент ----------
+// ---------- Assistant ----------
 
 function splitParts(m: Message): { activity: Part[]; answer: string } {
   const prompts = new Set(['approval', 'clarify'])
-  // Картки «до речі» показуються окремо й не розривають текст відповіді.
+  // "By the way" cards are shown separately and don't break the answer text.
   const parts = m.parts.filter((p) => p.type !== 'btw' && (!prompts.has(p.type) || (p as { state: string }).state !== 'pending'))
   if (!ACTIVE.has(m.status)) return { activity: parts, answer: m.text }
-  // Під час роботи текст після останньої дії — це відповідь, що стрімиться.
+  // During work, the text after the last action is the answer that is streaming.
   let i = parts.length
   while (i > 0 && parts[i - 1]!.type === 'text') i--
   const tail = parts.slice(i) as Extract<Part, { type: 'text' }>[]
@@ -177,12 +177,12 @@ function splitParts(m: Message): { activity: Part[]; answer: string } {
   return { activity: parts.slice(0, i), answer }
 }
 
-// ---------- Час між повідомленнями ----------
+// ---------- Time between messages ----------
 
 const DAY = 86400_000
 const dayStart = (t: number) => new Date(new Date(t).toDateString()).getTime()
 
-/** Розділювач потрібен між повідомленнями різних днів або з перервою понад 3 години. */
+/** A divider is needed between messages from different days or with a gap of more than 3 hours. */
 export function needsTimeSeparator(prev: Message | undefined, m: Message): boolean {
   if (!prev) return dayStart(m.createdAt) < dayStart(Date.now())
   return dayStart(prev.createdAt) !== dayStart(m.createdAt) || m.createdAt - prev.createdAt > 3 * 3600_000
@@ -191,30 +191,30 @@ export function needsTimeSeparator(prev: Message | undefined, m: Message): boole
 export function TimeSeparator({ at }: { at: number }) {
   const today = dayStart(Date.now())
   const day = dayStart(at)
-  const label = day === today ? t('Сьогодні') : day === today - DAY ? t('Учора') : dateTimeFmt({ weekday: 'short', day: 'numeric', month: 'short' }).format(at)
+  const label = day === today ? t('Today') : day === today - DAY ? t('Yesterday') : dateTimeFmt({ weekday: 'short', day: 'numeric', month: 'short' }).format(at)
   return (
     <div className="time-sep">
-      <b>{label}</b> {t('о')} {dateTimeFmt({ hour: '2-digit', minute: '2-digit' }).format(at)}
+      <b>{label}</b> {t('at')} {dateTimeFmt({ hour: '2-digit', minute: '2-digit' }).format(at)}
     </div>
   )
 }
 
-/** Питання «до речі» й окрема відповідь Hermes на нього. */
+/** A question "by the way" and Hermes' separate answer to it. */
 function BtwCard({ p }: { p: Extract<Part, { type: 'btw' }> }) {
   return (
     <div className={`btw-card is-${p.state}`}>
       <div className="btw-q">
         <MessageCircleQuestion size={15} />
         <span>
-          <b>{t('До речі:')}</b> {p.question}
+          <b>{t('By the way:')}</b> {p.question}
         </span>
       </div>
       {p.state === 'pending' ? (
         <div className="btw-wait">
-          <Loader2 size={14} className="spin" /> {t('Hermes відповідає, задача триває…')}
+          <Loader2 size={14} className="spin" /> {t('Hermes is answering, the task is still running…')}
         </div>
       ) : p.state === 'error' ? (
-        <div className="btw-error">{t('Не вдалося відповісти')}{p.answer ? `: ${p.answer}` : ''}</div>
+        <div className="btw-error">{t('Couldn’t answer')}{p.answer ? `: ${p.answer}` : ''}</div>
       ) : (
         <div className="btw-a">
           <Markdown text={p.answer ?? ''} />
@@ -229,7 +229,7 @@ function AssistantMessage({ m }: { m: Message }) {
   const { showMeta } = usePrefs()
   const active = ACTIVE.has(m.status)
   const { activity, answer } = splitParts(m)
-  // Поки відповідь стрімиться, карток ще немає — посилання лишається в тексті.
+  // While the answer is streaming, there are no cards yet — the link stays in the text.
   const shownAnswer = useMemo(() => (active ? answer : dropCardedUrls(answer, cardedUrls(answer))), [active, answer])
   const pending = m.parts.filter(
     (p): p is Extract<Part, { type: 'approval' | 'clarify' }> =>
@@ -264,7 +264,7 @@ function AssistantMessage({ m }: { m: Message }) {
       {!active && <JobChips parts={m.parts} />}
       {!active && answer && <AnswerLinks text={answer} />}
       <Attachments items={m.attachments} side="assistant" />
-      {m.status === 'cancelled' && <div className="msg-note">{t('Зупинено')}</div>}
+      {m.status === 'cancelled' && <div className="msg-note">{t('Stopped')}</div>}
       {m.error && (
         <div className="msg-error">
           <AlertTriangle size={16} />
@@ -277,10 +277,10 @@ function AssistantMessage({ m }: { m: Message }) {
           {answer && !isPublicView() && <SpeakButton messageId={m.id} />}
           {actions?.enabled && m.turn && (
             <>
-              <ActionButton label={t('Повторити')} onClick={() => actions.retry(m)}>
+              <ActionButton label={t('Retry')} onClick={() => actions.retry(m)}>
                 <RotateCcw size={16} />
               </ActionButton>
-              <ActionButton label={t('Нова гілка звідси')} onClick={() => actions.branch(m)}>
+              <ActionButton label={t('New branch from here')} onClick={() => actions.branch(m)}>
                 <GitBranch size={16} />
               </ActionButton>
             </>
@@ -289,7 +289,7 @@ function AssistantMessage({ m }: { m: Message }) {
             <span className="msg-meta">
               {m.model}
               {m.model && m.usage?.total_tokens ? ' · ' : ''}
-              {m.usage?.total_tokens ? t('{n}k токенів', { n: Math.round(m.usage.total_tokens / 100) / 10 }) : ''}
+              {m.usage?.total_tokens ? t('{n}k tokens', { n: Math.round(m.usage.total_tokens / 100) / 10 }) : ''}
             </span>
           )}
         </div>

@@ -1,9 +1,9 @@
-// Запис голосу з мікрофона для поля вводу. Формат — який уміє браузер: webm/opus (Chrome, Android)
-// або mp4/aac (Safari, iPhone); сервер розпізнає обидва засобами Hermes.
+// Voice recording from the microphone for the input field. The format is whatever the browser supports: webm/opus (Chrome, Android)
+// or mp4/aac (Safari, iPhone); the server recognises both with Hermes's own means.
 import { useEffect, useRef, useState } from 'react'
 import { t } from '../i18n/index.ts'
 
-/** Найдовший запис; далі зупиняємо самі. */
+/** The longest recording; after that we stop it ourselves. */
 const MAX_SECONDS = 5 * 60
 
 export const canRecord = () => typeof window !== 'undefined' && 'MediaRecorder' in window && Boolean(navigator.mediaDevices?.getUserMedia)
@@ -32,7 +32,7 @@ export function useRecorder(onDone: (audio: Blob) => void, onError: (e: unknown)
     return () => clearInterval(t)
   }, [recording])
 
-  // Чат закрили посеред запису: мікрофон звільняємо, запис викидаємо.
+  // The chat was closed in the middle of a recording: we release the microphone and discard the recording.
   useEffect(
     () => () => {
       discard.current = true
@@ -47,7 +47,7 @@ export function useRecorder(onDone: (audio: Blob) => void, onError: (e: unknown)
     try {
       stream = await navigator.mediaDevices.getUserMedia({ audio: true })
     } catch (e) {
-      onError(new Error((e as DOMException).name === 'NotAllowedError' ? t('Немає дозволу на мікрофон') : t('Мікрофон недоступний')))
+      onError(new Error((e as DOMException).name === 'NotAllowedError' ? t('Microphone permission denied') : t('Microphone unavailable')))
       return
     }
     const type = pickType()

@@ -1,9 +1,9 @@
-// Налаштування чату, спільні для всіх пристроїв: режим і модель нових чатів, особисті інструкції, автоназви.
+// Chat settings shared across all devices: mode and model of new chats, personal instructions, auto-naming.
 import type { ChatMode, ChatPrefs, ModelChoice } from '../src/shared.ts'
 import { getSetting, setSetting } from './db.ts'
 import { PUBLIC_HOST } from './config.ts'
 
-/** Правила чату для Hermes: Markdown, файли через MEDIA:, нотатки Obsidian. Додаються до кожного запиту. */
+/** Chat rules for Hermes: Markdown, files via MEDIA:, Obsidian notes. Appended to every request. */
 const CHAT_INSTRUCTIONS = [
   `You are talking to the user through their private web chat (${PUBLIC_HOST}), which renders Markdown.`,
   'To deliver a file to the user (audio you synthesized, an image, video, PDF, document, archive, anything),',
@@ -47,8 +47,8 @@ export function updateChatPrefs(patch: Record<string, unknown>): ChatPrefs {
   return next
 }
 
-/** Інструкції для Hermes: правила чату плюс особисті побажання користувача. */
+/** Instructions for Hermes: the chat rules plus the user's personal preferences. */
 export function chatInstructions(): string {
   const own = chatPrefs().instructions
-  return own ? `${CHAT_INSTRUCTIONS}\n\nОсобисті побажання користувача до відповідей у цьому чаті: ${own}` : CHAT_INSTRUCTIONS
+  return own ? `${CHAT_INSTRUCTIONS}\n\nThe user's personal preferences for answers in this chat: ${own}` : CHAT_INSTRUCTIONS
 }

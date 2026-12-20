@@ -1,4 +1,4 @@
-// Відкритий чат: шапка, розмова з прокруткою, панелі мети й задач, поле вводу.
+// Open chat: header, scrollable conversation, goal and jobs bars, input field.
 import { ArrowDown, FolderOpen, Menu, PanelLeftOpen, Share, SquarePen } from 'lucide-react'
 import { Fragment, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { on } from '../bus.ts'
@@ -12,17 +12,17 @@ import { SelectionAsk } from './SelectionAsk.tsx'
 
 type Props = {
   chat: Chat | null
-  /** Повідомлення чату; undefined — ще вантажаться. */
+  /** Chat messages; undefined — still loading. */
   list: Message[] | undefined
-  /** Відкрито чат, якого ще немає в пам'яті (вантажиться). */
+  /** An opened chat not in memory yet (loading). */
   loading: boolean
   actions: MessageActions
   composer: ReactNode
-  /** Над привітанням нового чату (напр. «Новий чат у списку …»). */
+  /** Above the new-chat greeting (e.g. "New chat in the list …"). */
   welcomeNote?: ReactNode
-  /** Показати кнопки меню й нового чату в шапці (панель згорнута або вузький екран). */
+  /** Show the menu and new-chat buttons in the header (sidebar collapsed or narrow screen). */
   showNav: boolean
-  /** Непрочитане в інших чатах: позначка на кнопці панелі. */
+  /** Unread in other chats: a badge on the sidebar button. */
   unread: number
   onOpenSidebar: () => void
   onNewChat: () => void
@@ -33,11 +33,11 @@ type Props = {
 
 export function ChatPane({ chat, list, loading, actions, composer, welcomeNote, showNav, unread, onOpenSidebar, onNewChat, onShare, onQuote, flash }: Props) {
   const scroller = useRef<HTMLDivElement>(null)
-  /** Тримати розмову внизу, поки людина сама не прокрутила вгору. */
+  /** Keep the conversation at the bottom until the person scrolls up themselves. */
   const stick = useRef(true)
   const [atBottom, setAtBottom] = useState(true)
 
-  // Інший чат або нове питання (надіслане, повторене, відредаговане) — знову до низу.
+  // Another chat or a new question (sent, retried, edited) — back to the bottom.
   const lastUser = list?.findLast((m) => m.role === 'user')?.id
   useEffect(() => {
     stick.current = true
@@ -49,8 +49,8 @@ export function ChatPane({ chat, list, loading, actions, composer, welcomeNote, 
     if (el && stick.current) el.scrollTop = el.scrollHeight
   }, [list])
 
-  // Картинки, картки посилань і плеєри дорендерюються вже після повідомлень: тримаємо низ і тоді.
-  // І коли сама розмова стає нижчою (клавіатура на телефоні, панель мети): інакше низ ховається під полем вводу.
+  // Images, link cards and players render after the messages: keep the bottom then too.
+  // And when the conversation itself grows taller (phone keyboard, goal bar): otherwise the bottom hides under the input field.
   const inner = useRef<HTMLDivElement>(null)
   const hasThread = Boolean(chat && list?.length)
   useEffect(() => {
@@ -65,7 +65,7 @@ export function ChatPane({ chat, list, loading, actions, composer, welcomeNote, 
     return () => ro.disconnect()
   }, [hasThread])
 
-  // «Показати в чаті» з ресурсів: прокрутити до повідомлення й на мить підсвітити його.
+  // "Show in chat" from resources: scroll to the message and highlight it briefly.
   useEffect(
     () =>
       on('reveal', ({ id, att }) => {
@@ -83,7 +83,7 @@ export function ChatPane({ chat, list, loading, actions, composer, welcomeNote, 
   )
 
   const [resources, setResources] = useState(false)
-  // Дешева перевірка на кожен токен відповіді; повний розбір — лише коли шторку відкрито.
+  // Cheap check on every answer token; full parsing only when the sheet is open.
   const hasResources = Boolean(list?.some((m) => m.attachments.length > 0 || m.text.includes('http')))
 
   const onScroll = () => {
@@ -102,8 +102,8 @@ export function ChatPane({ chat, list, loading, actions, composer, welcomeNote, 
             <button
               type="button"
               className="icon-btn m-menu-btn"
-              aria-label={unread ? t('Показати панель, непрочитаних: {n}', { n: unread }) : t('Показати панель')}
-              title={t('Показати панель')}
+              aria-label={unread ? t('Show sidebar, unread: {n}', { n: unread }) : t('Show sidebar')}
+              title={t('Show sidebar')}
               onClick={onOpenSidebar}
             >
               <span className="only-wide">
@@ -114,7 +114,7 @@ export function ChatPane({ chat, list, loading, actions, composer, welcomeNote, 
               </span>
               {unread > 0 && <span className="menu-unread" aria-hidden="true" />}
             </button>
-            <button type="button" className="icon-btn only-wide" aria-label={t('Новий чат')} title={t('Новий чат')} onClick={onNewChat}>
+            <button type="button" className="icon-btn only-wide" aria-label={t('New chat')} title={t('New chat')} onClick={onNewChat}>
               <SquarePen size={19} />
             </button>
           </>
@@ -123,24 +123,24 @@ export function ChatPane({ chat, list, loading, actions, composer, welcomeNote, 
       </div>
       <div className="topbar-right">
         {chat && hasResources && (
-          <button type="button" className="icon-btn topbar-res" aria-label={t('Ресурси чату')} title={t('Медіа, файли й посилання')} onClick={() => setResources(true)}>
+          <button type="button" className="icon-btn topbar-res" aria-label={t('Chat resources')} title={t('Media, files and links')} onClick={() => setResources(true)}>
             <FolderOpen size={19} />
           </button>
         )}
         {chat && (list?.length ?? 0) > 0 && (
-          <button type="button" className="topbar-share" aria-label={t('Поділитися')} title={t('Поділитися')} onClick={onShare}>
+          <button type="button" className="topbar-share" aria-label={t('Share')} title={t('Share')} onClick={onShare}>
             <Share size={18} />
-            <span className="only-wide">{t('Поділитися')}</span>
+            <span className="only-wide">{t('Share')}</span>
           </button>
         )}
-        <button type="button" className="icon-btn only-narrow m-menu-btn" aria-label={t('Новий чат')} onClick={onNewChat}>
+        <button type="button" className="icon-btn only-narrow m-menu-btn" aria-label={t('New chat')} onClick={onNewChat}>
           <SquarePen size={19} />
         </button>
       </div>
     </header>
   )
 
-  // Новий чат або порожній; поки повідомлення вантажаться, привітання не показуємо.
+  // New or empty chat; while messages are loading, don't show the greeting.
   if (!chat || !list?.length) {
     return (
       <>
@@ -148,7 +148,7 @@ export function ChatPane({ chat, list, loading, actions, composer, welcomeNote, 
         {chat?.jobs?.length ? <JobBar chat={chat} /> : null}
         <div className="welcome">
           {welcomeNote}
-          <h1 className="welcome-title">{loading ? '' : t('Чим можу допомогти?')}</h1>
+          <h1 className="welcome-title">{loading ? '' : t('How can I help?')}</h1>
           {composer}
         </div>
       </>
@@ -174,7 +174,7 @@ export function ChatPane({ chat, list, loading, actions, composer, welcomeNote, 
       </div>
       <div className="bottom">
         {!atBottom && (
-          <button type="button" className="to-bottom" aria-label={t('Донизу')} onClick={() => scroller.current?.scrollTo({ top: scroller.current.scrollHeight, behavior: 'smooth' })}>
+          <button type="button" className="to-bottom" aria-label={t('Scroll to bottom')} onClick={() => scroller.current?.scrollTo({ top: scroller.current.scrollHeight, behavior: 'smooth' })}>
             <ArrowDown size={18} />
           </button>
         )}

@@ -4,8 +4,8 @@ import { createPortal } from 'react-dom'
 import { t } from '../i18n/index.ts'
 
 /**
- * «Запитати Hermes» біля виділеного тексту у відповіді: цитата йде в поле вводу, далі дописуєш питання.
- * На телефоні біля виділення системне меню, тому там кнопка стоїть над полем вводу.
+ * "Ask Hermes" next to selected text in an answer: the quote goes into the input field, then you add your question.
+ * On the phone there is a system menu next to the selection, so there the button sits above the input field.
  */
 export function SelectionAsk({ onAsk }: { onAsk: (text: string) => void }) {
   const [pos, setPos] = useState<{ x: number; y: number; below: boolean } | null>(null)
@@ -25,8 +25,8 @@ export function SelectionAsk({ onAsk }: { onAsk: (text: string) => void }) {
       if (!r.width && !r.height) return setPos(null)
       picked.current = text.slice(0, 2000)
       if (matchMedia('(pointer: coarse)').matches) {
-        // На телефоні біля виділення стоїть системне меню (то над ним, то під ним), тому кнопка
-        // чекає над полем вводу: там вона його не перекриває.
+        // On the phone the system menu sits next to the selection (sometimes above it, sometimes below), so the button
+        // waits above the input field: there it doesn't cover it.
         const c = document.querySelector('.composer')?.getBoundingClientRect()
         return setPos({ x: c ? c.left + c.width / 2 : window.innerWidth / 2, y: (c ? c.top : window.innerHeight - 90) - 12, below: false })
       }
@@ -58,7 +58,7 @@ export function SelectionAsk({ onAsk }: { onAsk: (text: string) => void }) {
       type="button"
       className={`sel-ask ${pos.below ? 'is-below' : ''}`}
       style={{ left: pos.x, top: pos.y }}
-      // Не знімати виділення натисканням, поки не взяли текст.
+      // Don't clear the selection on press until the text is taken.
       onPointerDown={(e) => e.preventDefault()}
       onMouseDown={(e) => e.preventDefault()}
       onClick={() => {
@@ -68,7 +68,7 @@ export function SelectionAsk({ onAsk }: { onAsk: (text: string) => void }) {
       }}
     >
       <MessageSquareQuote size={16} />
-      {t('Запитати Hermes')}
+      {t('Ask Hermes')}
     </button>,
     document.body,
   )

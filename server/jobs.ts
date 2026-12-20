@@ -1,4 +1,4 @@
-// Задачі за розкладом Hermes (cron): проксі до /api/jobs і історія запусків із сесій `cron_<id>_*`.
+// Hermes scheduled jobs (cron): a proxy to /api/jobs and run history from `cron_<id>_*` sessions.
 import type { Job, JobRun } from '../src/shared.ts'
 import { HermesError, call } from './hermes.ts'
 
@@ -49,7 +49,7 @@ type SessionRow = {
   tool_call_count: number
 }
 
-/** Останні запуски задачі. Hermes зберігає кожен як сесію з id `cron_<job>_<дата>`. */
+/** Recent runs of a job. Hermes stores each one as a session with id `cron_<job>_<date>`. */
 export async function jobRuns(id: string, limit = 15): Promise<JobRun[]> {
   const prefix = `cron_${id}_`
   const runs: JobRun[] = []
@@ -73,9 +73,9 @@ export async function jobRuns(id: string, limit = 15): Promise<JobRun[]> {
   return runs
 }
 
-/** Результат запуску — остання відповідь агента в його сесії. */
+/** A run's result — the last agent reply in its session. */
 export async function runOutput(sessionId: string): Promise<string> {
-  if (!/^cron_[\w-]+$/.test(sessionId)) throw new HermesError(400, 'Некоректний запуск')
+  if (!/^cron_[\w-]+$/.test(sessionId)) throw new HermesError(400, 'Invalid run')
   const r = await call<{ data: { role: string; content: unknown }[] }>(
     'GET',
     `/api/sessions/${encodeURIComponent(sessionId)}/messages?inline_images=false`,

@@ -1,5 +1,5 @@
-// Свої Python-скрипти в середовищі самого Hermes (його venv, PYTHONPATH, HERMES_HOME): команду запуску дає
-// штатний `hermes --print-runtime-command`, ми лише підставляємо свій скрипт замість його CLI.
+// Our own Python scripts inside Hermes own environment (its venv, PYTHONPATH, HERMES_HOME): the launch command comes from
+// the stock `hermes --print-runtime-command`; we only substitute our script for its CLI.
 import { execFile } from 'node:child_process'
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
@@ -12,10 +12,10 @@ let base: Promise<string[]> | null = null
 
 function runtimeCommand(): Promise<string[]> {
   base ??= (async () => {
-    if (!existsSync(LAUNCHER)) throw new Error('немає лаунчера Hermes')
+    if (!existsSync(LAUNCHER)) throw new Error('no Hermes launcher')
     const { stdout } = await promisify(execFile)(LAUNCHER, ['--print-runtime-command'], { timeout: 20_000, env: { ...process.env, HERMES_HOME } })
     const cmd = JSON.parse(stdout) as string[]
-    if (!/runpy\.run_module\([^)]*\)/.test(cmd.at(-1) ?? '')) throw new Error('несподівана команда запуску Hermes')
+    if (!/runpy\.run_module\([^)]*\)/.test(cmd.at(-1) ?? '')) throw new Error('unexpected Hermes launch command')
     return cmd
   })().catch((err: unknown) => {
     base = null
@@ -24,7 +24,7 @@ function runtimeCommand(): Promise<string[]> {
   return base
 }
 
-/** Команда, що виконує script у середовищі Hermes. */
+/** The command that runs script in the Hermes environment. */
 export async function hermesScript(script: string): Promise<string[]> {
   const cmd = await runtimeCommand()
   const code = cmd.at(-1)!.replace(/runpy\.run_module\([^)]*\)/, `runpy.run_path(${JSON.stringify(script)}, run_name='__main__')`)

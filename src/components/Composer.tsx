@@ -14,29 +14,29 @@ export type ComposerHandle = { addFiles: (files: FileList | File[]) => void; foc
 type Props = {
   ref?: Ref<ComposerHandle>
   running: boolean
-  /** Hermes чекає відповіді на питання: надіслане з поля стає своєю відповіддю. */
+  /** Hermes is waiting for an answer to a question: what is sent from the field becomes its answer. */
   answering?: boolean
   onSend: (text: string, attachments: Attachment[]) => Promise<boolean>
   onStop: () => void
   onSteer: (text: string) => Promise<boolean>
-  /** Питання «до речі» під час роботи: окрема відповідь без переривання задачі. */
+  /** A question "by the way" during work: a separate answer without interrupting the task. */
   onBtw?: (text: string) => Promise<boolean>
-  /** Показати помилку (мікрофон, розпізнавання). */
+  /** Show an error (microphone, recognition). */
   onError?: (e: unknown) => void
   draftKey: string
-  /** Команди Hermes для меню «/» (лише в чатах на рідному протоколі). */
+  /** Hermes commands for the "/" menu (only in chats on the native protocol). */
   commands?: CommandInfo[] | null
-  /** Режим чату (як у Claude Code); без нього перемикача немає (старі чати). */
+  /** Chat mode (like in Claude Code); without it there is no switcher (old chats). */
   mode?: ChatMode
   onMode?: (m: ChatMode) => void
-  /** Вибір моделі й зусилля (стоїть поруч із кнопкою відправки, як у Claude). */
+  /** Model and effort selection (sits next to the send button, like in Claude). */
   modelSlot?: ReactNode
 }
 
 export const MODES: { mode: ChatMode; label: string; hint: string; Icon: LucideIcon }[] = [
-  { mode: 'ask', label: 'Питати дозволу', hint: 'Hermes зупиняється на ризикованих командах і чекає твого рішення', Icon: Hand },
-  { mode: 'auto', label: 'Дозволяти все', hint: 'Команди виконуються без запитів, задача не зупиняється', Icon: Zap },
-  { mode: 'plan', label: 'Лише план', hint: 'Hermes складає план і нічого не виконує', Icon: ListChecks },
+  { mode: 'ask', label: 'Ask for approval', hint: 'Hermes stops at risky commands and waits for your decision', Icon: Hand },
+  { mode: 'auto', label: 'Allow everything', hint: 'Commands run without prompts; the task is never interrupted', Icon: Zap },
+  { mode: 'plan', label: 'Plan only', hint: 'Hermes writes a plan and runs nothing', Icon: ListChecks },
 ]
 
 function ModePicker({ mode, onMode }: { mode: ChatMode; onMode: (m: ChatMode) => void }) {
@@ -51,7 +51,7 @@ function ModePicker({ mode, onMode }: { mode: ChatMode; onMode: (m: ChatMode) =>
   const cur = MODES.find((m) => m.mode === mode) ?? MODES[1]!
   return (
     <div className="mode-picker" ref={box}>
-      <button type="button" className={`mode-chip is-${mode}`} onClick={() => setOpen((o) => !o)} title={t('Режим (Shift+Tab)')}>
+      <button type="button" className={`mode-chip is-${mode}`} onClick={() => setOpen((o) => !o)} title={t('Mode (Shift+Tab)')}>
         <cur.Icon size={15} />
         <span className="mode-chip-label">{t(cur.label)}</span>
         <ChevronDown size={14} />
@@ -85,7 +85,7 @@ function ModePicker({ mode, onMode }: { mode: ChatMode; onMode: (m: ChatMode) =>
 }
 
 const drafts = new Map<string, string>()
-/** Цитата з відповіді над полем, окремо від тексту: у повідомлення йде рядками «> …» перед ним. */
+/** A quote from the answer above the field, separate from the text: it goes into the message as "> …" lines before it. */
 const quotes = new Map<string, string>()
 
 const quoteBlock = (quote: string) =>
@@ -94,7 +94,7 @@ const quoteBlock = (quote: string) =>
     .map((l) => `> ${l}`.trimEnd())
     .join('\n')
 
-/** Підготувати текст у полі вводу чату (напр. «Обговорити з Hermes» з бази знань). */
+/** Prepare text in the chat input field (e.g. "Discuss with Hermes" from the knowledge base). */
 export const setDraft = (key: string, text: string) => drafts.set(key, text)
 
 export function Composer({ ref, running, answering, onSend, onStop, onSteer, onBtw, onError, draftKey, commands, mode, onMode, modelSlot }: Props) {
@@ -109,7 +109,7 @@ export function Composer({ ref, running, answering, onSend, onStop, onSteer, onB
   const [busy, setBusy] = useState(false)
   const area = useRef<HTMLTextAreaElement>(null)
   const picker = useRef<HTMLInputElement>(null)
-  /** Чат, у якому поле зараз: надсилання могло закінчитись уже після переходу в інший. */
+  /** The chat the field is in right now: sending may have finished after switching to another one. */
   const keyRef = useRef(draftKey)
   keyRef.current = draftKey
 
@@ -117,11 +117,11 @@ export function Composer({ ref, running, answering, onSend, onStop, onSteer, onB
     setText(drafts.get(draftKey) ?? '')
     setQuoteState(quotes.get(draftKey) ?? '')
     setFiles([])
-    // На телефоні фокус відкрив би клавіатуру й закрив пів відповіді: там поле фокусує лише «Новий чат».
+    // On the phone, focus would open the keyboard and cover half the answer: there the field is focused only by "New chat".
     if (!matchMedia('(pointer: coarse)').matches) area.current?.focus()
   }, [draftKey])
 
-  // Прев'ю картинок — blob-адреси: звільняємо пам'ять, щойно файл прибрано з поля.
+  // Image previews are blob URLs: free memory as soon as a file is removed from the field.
   const previews = useRef(new Set<string>())
   useEffect(() => {
     const live = new Set(files.map((f) => f.preview))
@@ -135,7 +135,7 @@ export function Composer({ ref, running, answering, onSend, onStop, onSteer, onB
 
   useAutosize(area, text, 240)
 
-  // Голос: запис → текст від Hermes дописується в поле (не надсилається одразу, щоб можна було виправити).
+  // Voice: recording → Hermes' text is appended to the field (not sent immediately, so it can be corrected).
   const [transcribing, setTranscribing] = useState(false)
   const recorder = useRecorder(
     async (audio) => {
@@ -143,7 +143,7 @@ export function Composer({ ref, running, answering, onSend, onStop, onSteer, onB
       setTranscribing(true)
       try {
         const { text: heard } = await api.transcribe(audio)
-        if (!heard.trim()) throw new Error(t('Нічого не розпізнано: спробуй ще раз, ближче до мікрофона'))
+        if (!heard.trim()) throw new Error(t('Nothing recognized: try again, closer to the microphone'))
         if (keyRef.current !== key) return
         setText((prev) => {
           const next = prev.trim() ? `${prev.replace(/\s+$/, '')} ${heard.trim()}` : heard.trim()
@@ -158,7 +158,7 @@ export function Composer({ ref, running, answering, onSend, onStop, onSteer, onB
     },
     (e) => onError?.(e),
   )
-  // Перейшли в інший чат посеред запису: запис викидаємо.
+  // Switched to another chat in the middle of recording: discard the recording.
   useEffect(() => () => recorder.stop(false), [draftKey]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const addFiles = (list: FileList | File[]) => {
@@ -175,7 +175,7 @@ export function Composer({ ref, running, answering, onSend, onStop, onSteer, onB
     }
   }
 
-  /** Цитата з відповіді стає блоком над полем (нова замінює попередню), курсор у кінці тексту. */
+  /** A quote from the answer becomes a block above the field (a new one replaces the previous), cursor at the end of the text. */
   const insertQuote = (q: string) => {
     setQuote(draftKey, q.trim())
     requestAnimationFrame(() => {
@@ -231,7 +231,7 @@ export function Composer({ ref, running, answering, onSend, onStop, onSteer, onB
     if (!ok) return
     drafts.delete(key)
     setQuote(key, '')
-    // Поки йшло надсилання, людина могла перейти в інший чат: його чернетку не чіпаємо.
+    // While sending was in progress, the person may have switched to another chat: don't touch its draft.
     if (keyRef.current !== key) return
     setText('')
     if (!steering) setFiles([])
@@ -246,8 +246,8 @@ export function Composer({ ref, running, answering, onSend, onStop, onSteer, onB
             const firstSkill = c.skill && !matches[i - 1]?.skill
             return (
               <div key={c.name}>
-                {i === 0 && !c.skill && <div className="slash-group">{t('Команди')}</div>}
-                {firstSkill && <div className="slash-group">{t('Навички')}</div>}
+                {i === 0 && !c.skill && <div className="slash-group">{t('Commands')}</div>}
+                {firstSkill && <div className="slash-group">{t('Skills')}</div>}
                 <button
                   type="button"
                   role="option"
@@ -289,7 +289,7 @@ export function Composer({ ref, running, answering, onSend, onStop, onSteer, onB
                     <Loader2 size={16} className="spin" />
                   </span>
                 )}
-                <button type="button" className="chip-x" aria-label={t('Прибрати')} onClick={() => setFiles((x) => x.filter((y) => y.key !== f.key))}>
+                <button type="button" className="chip-x" aria-label={t('Remove')} onClick={() => setFiles((x) => x.filter((y) => y.key !== f.key))}>
                   <X size={12} />
                 </button>
               </div>
@@ -299,7 +299,7 @@ export function Composer({ ref, running, answering, onSend, onStop, onSteer, onB
         {quote && (
           <div className="composer-quote">
             <span className="composer-quote-text">{quote.replace(/\n\s*\n+/g, '\n')}</span>
-            <button type="button" className="icon-btn composer-quote-x" title={t('Прибрати цитату')} aria-label={t('Прибрати цитату')} onMouseDown={(e) => e.preventDefault()} onClick={() => setQuote(draftKey, '')}>
+            <button type="button" className="icon-btn composer-quote-x" title={t('Remove quote')} aria-label={t('Remove quote')} onMouseDown={(e) => e.preventDefault()} onClick={() => setQuote(draftKey, '')}>
               <X size={14} />
             </button>
           </div>
@@ -308,13 +308,13 @@ export function Composer({ ref, running, answering, onSend, onStop, onSteer, onB
           ref={area}
           rows={1}
           value={text}
-          placeholder={recorder.recording ? t('Слухаю…') : transcribing ? t('Розпізнаю…') : answering ? t('Своя відповідь…') : running ? t('Уточнити задачу чи спитати до речі…') : commands ? t('Напиши Hermes або «/» для команд') : t('Напиши Hermes')}
+          placeholder={recorder.recording ? t('Listening…') : transcribing ? t('Transcribing…') : answering ? t('Your answer…') : running ? t('Steer the task or ask by the way…') : commands ? t('Message Hermes or "/" for commands') : t('Message Hermes')}
           onChange={(e) => {
             setText(e.target.value)
             drafts.set(draftKey, e.target.value)
           }}
           onKeyDown={(e) => {
-            // Backspace у порожньому полі прибирає цитату, як у месенджерах.
+            // Backspace in an empty field removes the quote, like in messengers.
             if (e.key === 'Backspace' && quote && !text && !e.nativeEvent.isComposing) {
               e.preventDefault()
               return setQuote(draftKey, '')
@@ -336,13 +336,13 @@ export function Composer({ ref, running, answering, onSend, onStop, onSteer, onB
               }
             }
             if (e.key === 'Tab' && e.shiftKey && mode && onMode) {
-              // Як у Claude Code: Shift+Tab перемикає режим по колу.
+              // Like in Claude Code: Shift+Tab cycles the mode.
               e.preventDefault()
               const i = MODES.findIndex((m) => m.mode === mode)
               return onMode(MODES[(i + 1) % MODES.length]!.mode)
             }
             if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing && !matchMedia('(pointer: coarse)').matches) {
-              // «Enter надсилає» вимкнено в налаштуваннях: надсилає ⌘/Ctrl+Enter, а Enter переносить рядок.
+              // "Enter sends" is turned off in settings: ⌘/Ctrl+Enter sends, Enter adds a new line.
               if (!getPrefs().enterSends && !e.metaKey && !e.ctrlKey) return
               e.preventDefault()
               void submit()
@@ -359,14 +359,14 @@ export function Composer({ ref, running, answering, onSend, onStop, onSteer, onB
         <div
           className="composer-bar"
           onMouseDown={(e) => {
-            // Кнопки не забирають фокус у поля: інакше перше торкання лише ховає клавіатуру, поле
-            // зсувається (на стартовому екрані стрибає на середину), і натискання пролітає повз кнопку.
+            // Buttons don't take focus from the field: otherwise the first tap only hides the keyboard, the field
+            // shifts (jumps to the middle on the start screen), and the tap misses the button.
             if (document.activeElement === area.current && (e.target as Element).closest('button')) e.preventDefault()
           }}
         >
-          <button type="button" className="icon-btn round" title={t('Прикріпити файл')} aria-label={t('Прикріпити файл')} onClick={() => {
-              // Вибір фото на iPhone ховає клавіатуру, а поле лишалося б у фокусі без неї: стартовий екран
-              // тримав би поле внизу, ніби клавіатура ще відкрита. Знімаємо фокус самі.
+          <button type="button" className="icon-btn round" title={t('Attach file')} aria-label={t('Attach file')} onClick={() => {
+              // Choosing a photo on iPhone hides the keyboard, but the field would stay focused without it: the start screen
+              // would keep the field at the bottom as if the keyboard were still open. We blur it ourselves.
               area.current?.blur()
               picker.current?.click()
             }}>
@@ -394,10 +394,10 @@ export function Composer({ ref, running, answering, onSend, onStop, onSteer, onB
           )}
           {recorder.recording ? (
             <>
-              <button type="button" className="icon-btn round" title={t('Скасувати запис')} aria-label={t('Скасувати запис')} onClick={() => recorder.stop(false)}>
+              <button type="button" className="icon-btn round" title={t('Cancel recording')} aria-label={t('Cancel recording')} onClick={() => recorder.stop(false)}>
                 <X size={18} />
               </button>
-              <button type="button" className="send-btn is-rec" title={t('Готово: розпізнати')} aria-label={t('Зупинити запис і розпізнати')} onClick={() => recorder.stop()}>
+              <button type="button" className="send-btn is-rec" title={t('Done: transcribe')} aria-label={t('Stop recording and transcribe')} onClick={() => recorder.stop()}>
                 <Check size={18} strokeWidth={2.6} />
               </button>
             </>
@@ -407,8 +407,8 @@ export function Composer({ ref, running, answering, onSend, onStop, onSteer, onB
               <button
                 type="button"
                 className="icon-btn round mic-btn"
-                title={t('Надиктувати')}
-                aria-label={t('Надиктувати')}
+                title={t('Dictate')}
+                aria-label={t('Dictate')}
                 disabled={transcribing}
                 onClick={() => void recorder.start()}
               >
@@ -417,27 +417,27 @@ export function Composer({ ref, running, answering, onSend, onStop, onSteer, onB
             )
           )}
           {recorder.recording ? null : running && answering && text.trim() ? (
-            <button type="button" className="send-btn" title={t('Відповісти')} aria-label={t('Відповісти')} disabled={!canSend} onClick={() => void submit()}>
+            <button type="button" className="send-btn" title={t('Answer')} aria-label={t('Answer')} disabled={!canSend} onClick={() => void submit()}>
               {busy ? <Loader2 size={18} className="spin" /> : <ArrowUp size={20} strokeWidth={2.4} />}
             </button>
           ) : running && text.trim() ? (
             <>
               {onBtw && (
-                <button type="button" className="send-btn is-aside" title={t('Спитати до речі: окрема відповідь, задача не переривається')} aria-label={t('Спитати до речі')} disabled={!canSend} onClick={() => void submit(true)}>
+                <button type="button" className="send-btn is-aside" title={t('Ask by the way: a separate answer, the task keeps running')} aria-label={t('Ask by the way')} disabled={!canSend} onClick={() => void submit(true)}>
                   <MessageCircleQuestion size={17} />
-                  <span>{t('До речі')}</span>
+                  <span>{t('By the way')}</span>
                 </button>
               )}
-              <button type="button" className="send-btn" title={t('Додати до поточної задачі')} aria-label={t('Додати до задачі')} disabled={!canSend} onClick={() => void submit()}>
+              <button type="button" className="send-btn" title={t('Add to the current task')} aria-label={t('Add to task')} disabled={!canSend} onClick={() => void submit()}>
                 {busy ? <Loader2 size={18} className="spin" /> : <MessageSquarePlus size={18} />}
               </button>
             </>
           ) : running ? (
-            <button type="button" className="send-btn" title={t('Зупинити')} aria-label={t('Зупинити')} onClick={onStop}>
+            <button type="button" className="send-btn" title={t('Stop')} aria-label={t('Stop')} onClick={onStop}>
               <Square size={14} fill="currentColor" />
             </button>
           ) : (
-            <button type="button" className="send-btn" title={t('Надіслати')} aria-label={t('Надіслати')} disabled={!canSend} onClick={() => void submit()}>
+            <button type="button" className="send-btn" title={t('Send')} aria-label={t('Send')} disabled={!canSend} onClick={() => void submit()}>
               {busy ? <Loader2 size={18} className="spin" /> : <ArrowUp size={20} strokeWidth={2.4} />}
             </button>
           )}

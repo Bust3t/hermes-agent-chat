@@ -1,4 +1,4 @@
-// Події для відкритих вкладок (SSE): нові повідомлення, зміни чатів, списків і бази знань.
+// Events for open tabs (SSE): new messages, changes to chats, lists and the knowledge base.
 import type { ServerResponse } from 'node:http'
 import type { Chat, ServerEvent } from '../src/shared.ts'
 import { type ChatRow, getChat, publicChat as rawPublicChat, publicMessage, type MessageRow } from './db.ts'
@@ -13,7 +13,7 @@ export function emit(e: ServerEvent) {
   for (const c of clients) c.write(data)
 }
 
-/** Чат для клієнта: разом із задачами за розкладом, що доставляють у нього результати, і тихим режимом. */
+/** A chat for the client: together with the scheduled jobs that deliver results into it, and the silent flag. */
 export function publicChat(c: ChatRow): Chat {
   const jobs = jobsForChat(c.id)
   return { ...rawPublicChat(c), ...(jobs.length ? { jobs } : {}), ...(isMuted(c.id) ? { muted: true } : {}) }
@@ -24,17 +24,17 @@ export function emitChat(chatId: string) {
   if (chat) emit({ type: 'chat', chat: publicChat(chat) })
 }
 
-/** Повідомлення, що з'явилось поза живим ходом (імпорт/довантаження із сесії gateway). */
+/** A message that appeared outside a live turn (import/top-up from a gateway session). */
 export function emitImported(m: MessageRow) {
   emit({ type: 'message', message: publicMessage(m) })
 }
 
-/** Уся історія чата замінена (перенос із gateway): клієнт має очистити локальну копію. */
+/** The chat's whole history was replaced (transfer from gateway): the client must drop its local copy. */
 export function emitChatReset(chatId: string) {
   emit({ type: 'chat-reset', chatId })
 }
 
-/** Перечитати прив'язку задач до чатів і оновити в клієнтів чати, де вона змінилась. */
+/** Re-read the job-to-chat binding and refresh, in clients, the chats where it changed. */
 export function syncJobLinks() {
   void refreshJobLinks().then((changed) => {
     for (const id of changed) emitChat(id)

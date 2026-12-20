@@ -81,9 +81,9 @@ db.exec(`
   );
 `)
 
-// ---------- Міграції ----------
-// Версія схеми — у PRAGMA user_version. Кожна міграція виконується раз, у транзакції; нові дописуються в кінець.
-// Версія 1 — усе, що бази до версіонування отримували «спробою» (тому там ігноруємо «колонка вже є»).
+// ---------- Migrations ----------
+// Schema version lives in PRAGMA user_version. Each migration runs once, in a transaction; new ones are appended at the end.
+// Version 1 — everything databases got before versioning, by "try and see" (hence we ignore "column already exists" there).
 
 const LEGACY = [
   `ALTER TABLE chats ADD COLUMN engine TEXT NOT NULL DEFAULT 'api'`,
@@ -108,15 +108,15 @@ const MIGRATIONS: (() => void)[] = [
       }
     }
   },
-  // 2: переклади описів (ключ — хеш мови й тексту), щоб кожен текст перекладати один раз.
+  // 2: description translations (key = hash of language and text) so each text is translated only once.
   () => db.exec(`CREATE TABLE translations (key TEXT PRIMARY KEY, text TEXT NOT NULL, created_at INTEGER NOT NULL)`),
-  // 3: до якого моменту людина прочитала чат. Наявні чати вважаємо прочитаними.
+  // 3: up to when the person has read the chat. Existing chats count as read.
   () => {
     db.exec(`ALTER TABLE chats ADD COLUMN read_at INTEGER NOT NULL DEFAULT 0`)
     db.prepare('UPDATE chats SET read_at = ?').run(Date.now())
   },
-  // 4: watermark синхронізації із сесіями gateway. Наявні native-чати отримують одноразовий
-  // rebuild (rebuild=1): старий імпорт зберігав лише текст, новий відновлює ще й кроки (інструменти).
+  // 4: sync watermark with gateway sessions. Existing native chats get a one-time
+  // rebuild (rebuild=1): the old import kept text only, the new one also restores steps (tools).
   () =>
     db
       .prepare(
@@ -124,16 +124,16 @@ const MIGRATIONS: (() => void)[] = [
          SELECT id, session_id, 0, -1, 1, ? FROM chats WHERE engine = 'native'`,
       )
       .run(Date.now()),
-  // 5: джерело історії — повний транскрипт сесії (DISPLAY + ланцюжок до компакції). Імпорти,
-  // зроблені із session.history (лише актуальне вікно), можуть бути вкорочені — одноразовий
-  // rebuild усіх marks. Чати з власними ходами веб-чату не перебудовуються (hasOwnTurns) — лише довантаження.
+  // 5: history source — the full session transcript (DISPLAY + lineage down to compaction). Imports
+  // made from session.history (current window only) may be truncated — a one-time
+  // rebuild of all marks. Chats with their own web-chat turns are not rebuilt (hasOwnTurns) — only topped up.
   () => db.prepare('UPDATE sync_marks SET rebuild = 1, updated_at = ?').run(Date.now()),
 ]
 
 function migrate() {
   const current = Number((db.prepare('PRAGMA user_version').get() as { user_version: number }).user_version)
   if (current > MIGRATIONS.length) {
-    throw new Error(`База даних новіша за цю версію чату (схема ${current}, підтримується до ${MIGRATIONS.length}). Онови чат.`)
+    throw new Error(`The database is newer than this version of the chat (schema ${current}, supported up to ${MIGRATIONS.length}). Update the chat.`)
   }
   for (let v = current; v < MIGRATIONS.length; v++) {
     db.exec('BEGIN')
@@ -200,7 +200,7 @@ function toMessage(r: Row): MessageRow {
   }
 }
 
-/** Публічна форма без службових полів. */
+/** Public shape without internal fields. */
 export function publicChat({ sessionId: _s, titleSource: _t, engine, ...chat }: ChatRow): Chat {
   return { ...chat, native: engine === 'native' }
 }
@@ -209,7 +209,7 @@ export function publicMessage({ runId, lastSeq: _l, ...msg }: MessageRow): Messa
 }
 
 const RUNNING = `EXISTS (SELECT 1 FROM messages m WHERE m.chat_id = c.id AND m.status IN ('queued','running','stopping'))`
-/** Відповіді Hermes, що завершились після того, як людина востаннє дивилась на чат. */
+/** Hermes replies that finished after the person last looked at the chat. */
 const UNREAD = `(SELECT COUNT(*) FROM messages m WHERE m.chat_id = c.id AND m.role = 'assistant' AND m.status IN ('done','error') AND COALESCE(m.finished_at, m.created_at) > c.read_at)`
 const CHAT = `c.*, ${RUNNING} AS running, ${UNREAD} AS unread`
 
@@ -227,7 +227,7 @@ export function getChat(id: string): ChatRow | null {
 
 export function createChat(id: string, sessionId: string, model: ModelChoice, engine: 'api' | 'native' = 'native'): ChatRow {
   const now = Date.now()
-  // read_at на мить раніше: перше повідомлення від Hermes у щойно створеному чаті (вхідні) — непрочитане.
+  // read_at a moment earlier: the first Hermes message in a freshly created chat (inbox) counts as unread.
   db.prepare('INSERT INTO chats (id, session_id, model, engine, created_at, updated_at, read_at) VALUES (?, ?, ?, ?, ?, ?, ?)').run(
     id,
     sessionId,
@@ -251,7 +251,7 @@ export function deleteMessagesFrom(chatId: string, createdAt: number) {
 
 export type SyncMark = { chatId: string; sessionId: string; lastRowId: number; msgCount: number; rebuild: boolean }
 
-/** Позначка синхронізації чата із gateway-сесією (watermark для довантаження нових ходів). */
+/** Marker of a chat's sync with a gateway session (watermark for topping up new turns). */
 export function getSyncMark(chatId: string): SyncMark | null {
   const r = db
     .prepare('SELECT chat_id, session_id, last_row_id, msg_count, rebuild FROM sync_marks WHERE chat_id = ?')
@@ -331,14 +331,14 @@ export function updateChat(
   db.prepare(`UPDATE chats SET ${sets.join(', ')} WHERE id = ?`).run(...args, id)
 }
 
-/** Людина подивилась на чат: усе, що Hermes написав досі, прочитане. Повертає, чи щось змінилось. */
+/** The person looked at the chat: everything Hermes has written so far is read. Returns whether anything changed. */
 export function markRead(id: string): boolean {
   const had = getChat(id)?.unread ?? 0
   db.prepare('UPDATE chats SET read_at = ? WHERE id = ?').run(Date.now(), id)
   return had > 0
 }
 
-/** Скільки всього непрочитаних відповідей у чатах, крім вказаних (без сповіщень): для значка на іконці. */
+/** Total unread replies across chats except the listed ones (notifications off): for the app icon badge. */
 export function unreadTotal(skip: string[] = []): number {
   const rows = db.prepare(`SELECT c.id, ${UNREAD} AS unread FROM chats c`).all() as { id: string; unread: number }[]
   return rows.reduce((n, r) => n + (skip.includes(r.id) ? 0 : Number(r.unread)), 0)
@@ -362,7 +362,7 @@ export function activeMessages(): MessageRow[] {
   return db.prepare(`SELECT * FROM messages WHERE status IN ('queued','running','stopping')`).all().map(toMessage)
 }
 
-/** Завершені відповіді без вкладень, де може ховатися шлях до файлу. */
+/** Finished replies without attachments, where a file path may be hiding. */
 export function answersWithoutFiles(): MessageRow[] {
   return db
     .prepare(`SELECT * FROM messages WHERE role = 'assistant' AND attachments = '[]' AND status = 'done' AND text LIKE '%/%'`)
@@ -425,7 +425,7 @@ export function insertUpload(u: UploadRow) {
   )
 }
 
-/** Тимчасове посилання на завантаження (без входу, до expires). */
+/** Temporary download link (no login, valid until expires). */
 export function createDownloadLink(token: string, uploadId: string, expiresAt: number) {
   db.prepare('DELETE FROM download_links WHERE expires_at < ?').run(Date.now())
   db.prepare('INSERT INTO download_links (token, upload_id, expires_at) VALUES (?, ?, ?)').run(token, uploadId, expiresAt)
@@ -444,7 +444,7 @@ export function getUpload(id: string): UploadRow | null {
   return r ? { id: str(r.id), name: str(r.name), mime: str(r.mime), size: Number(r.size), path: str(r.path), ...(r.ref ? { ref: true } : {}) } : null
 }
 
-/** Розмір і тип усіх файлів чату (для «Налаштування → Дані»). */
+/** Size and type of all of a chat's files (for "Settings → Data"). */
 export function listUploads(): { size: number; ref: boolean }[] {
   return db.prepare('SELECT size, ref FROM uploads').all().map((r) => ({ size: Number(r.size), ref: Boolean(r.ref) }))
 }
@@ -543,7 +543,7 @@ export function setSetting(key: string, value: string) {
   db.prepare('INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value').run(key, value)
 }
 
-// ---------- Попередній перегляд посилань ----------
+// ---------- Link previews ----------
 
 export function getTranslations(keys: string[]): Map<string, string> {
   const out = new Map<string, string>()
@@ -568,7 +568,7 @@ export function saveLinkPreview(url: string, data: string) {
   db.prepare('INSERT INTO link_previews (url, data, fetched_at) VALUES (?, ?, ?) ON CONFLICT(url) DO UPDATE SET data = excluded.data, fetched_at = excluded.fetched_at').run(url, data, Date.now())
 }
 
-/** Чи є та сама картинка в картці іншої сторінки того ж сайту. */
+/** Whether the same image appears in a card of another page of the same site. */
 export function imageUsedElsewhere(url: string, image: string): boolean {
   let host: string
   try {
@@ -594,8 +594,8 @@ export function clearLinkPreviews() {
   db.prepare('DELETE FROM link_previews').run()
 }
 
-// ---------- Спільний доступ до чатів ----------
-// Посилання лише для перегляду: знімок чату до моменту `upto`. Новіші повідомлення не видно, доки власник не оновить посилання.
+// ---------- Chat sharing ----------
+// View-only link: a snapshot of the chat up to `upto`. Newer messages stay hidden until the owner refreshes the link.
 
 export type ShareRow = { token: string; chatId: string; upto: number; createdAt: number; updatedAt: number }
 
@@ -617,7 +617,7 @@ export function getShare(token: string): ShareRow | null {
   return r ? shareRow(r) : null
 }
 
-/** Створити посилання або оновити наявне до поточного стану чату (токен лишається той самий). */
+/** Create a link or refresh an existing one to the chat's current state (the token stays the same). */
 export function upsertShare(chatId: string, token: string, upto: number): ShareRow {
   const now = Date.now()
   db.prepare(
@@ -634,8 +634,8 @@ export function deleteShare(chatId: string) {
   db.prepare('DELETE FROM shares WHERE chat_id = ?').run(chatId)
 }
 
-// ---------- Сесії входу ----------
-// Кожен вхід — рядок у базі: вихід видаляє його, тож украдена cookie після виходу вже не працює.
+// ---------- Login sessions ----------
+// Every login is a row in the database: logging out deletes it, so a stolen cookie stops working after logout.
 
 export type SessionRow = { id: string; createdAt: number; lastSeen: number; expiresAt: number; ua: string; ip: string }
 
@@ -675,7 +675,7 @@ export function deleteOtherLoginSessions(keep: string) {
   db.prepare('DELETE FROM sessions WHERE id != ?').run(keep)
 }
 
-/** Файли, на які ще посилаються повідомлення. */
+/** Files still referenced by messages. */
 function referencedUploads(): Set<string> {
   const ids = new Set<string>()
   for (const r of db.prepare(`SELECT attachments FROM messages WHERE attachments != '[]'`).all())
@@ -683,7 +683,7 @@ function referencedUploads(): Set<string> {
   return ids
 }
 
-/** Завантаження, які вже нікому не потрібні: їхній чат видалено, або файл так і не надіслали за добу. */
+/** Uploads nobody needs anymore: their chat was deleted, or the file was never sent within a day. */
 export function orphanUploads(minAgeMs: number): UploadRow[] {
   const used = referencedUploads()
   return db
@@ -693,7 +693,7 @@ export function orphanUploads(minAgeMs: number): UploadRow[] {
     .map((r) => ({ id: str(r.id), name: str(r.name), mime: str(r.mime), size: Number(r.size), path: str(r.path), ...(r.ref ? { ref: true } : {}) }))
 }
 
-/** Файл переїхав (фонова копія в сховище готова). Повертає, чи запис ще існує. */
+/** The file moved (background copy into storage is ready). Returns whether the record still exists. */
 export function setUploadPath(id: string, path: string): boolean {
   return Number(db.prepare('UPDATE uploads SET path = ? WHERE id = ?').run(path, id).changes) > 0
 }
@@ -702,7 +702,7 @@ export function deleteUploadRow(id: string) {
   db.prepare('DELETE FROM uploads WHERE id = ?').run(id)
 }
 
-// ---------- Списки чатів ----------
+// ---------- Chat lists ----------
 
 const LIST_COLORS = ['#7c3aed', '#0ea5e9', '#10b981', '#f59e0b', '#ef4444', '#ec4899', '#14b8a6', '#6366f1']
 
@@ -725,7 +725,7 @@ export function updateList(id: string, patch: { name?: string; color?: string })
   if (patch.color !== undefined) db.prepare('UPDATE lists SET color = ? WHERE id = ?').run(patch.color, id)
 }
 
-/** Видалення списку не видаляє чати: вони повертаються в «Нещодавні». */
+/** Deleting a list does not delete the chats: they go back to "Recent". */
 export function deleteList(id: string) {
   db.prepare('UPDATE chats SET list_id = NULL WHERE list_id = ?').run(id)
   db.prepare('DELETE FROM lists WHERE id = ?').run(id)

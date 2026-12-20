@@ -16,7 +16,7 @@ export function folderColor(folders: string[], folder: string) {
   return i < 0 ? '#9ca3af' : PALETTE[i % PALETTE.length]!
 }
 
-/** Розкладка графа силовим методом: відштовхування вузлів, пружини вздовж зв'язків, тяжіння до центру. */
+/** Force-directed graph layout: node repulsion, springs along links, pull to the centre. */
 function layout(nodes: Node[], edges: [number, number][]) {
   const n = nodes.length
   const k = Math.sqrt((900 * 900) / Math.max(1, n))
@@ -54,7 +54,7 @@ function layout(nodes: Node[], edges: [number, number][]) {
       b.vy -= dy * f
     }
     for (const p of nodes) {
-      // Нотатки без зв'язків тягнемо до центру сильніше: вони лягають кільцем довкола мережі, як в Obsidian.
+      // Pull unlinked notes to the centre harder: they settle in a ring around the network, like in Obsidian.
       const g = p.deg ? 0.012 : 0.035
       p.vx -= p.x * g
       p.vy -= p.y * g
@@ -78,7 +78,7 @@ export function KbGraph({ nodes: input, edges: inputEdges, focus, onOpen }: Prop
     nodes: Node[]
     edges: [number, number][]
     view: { x: number; y: number; s: number }
-    /** Вписати граф у полотно при першому малюванні (до того розмір невідомий). */
+    /** Fit the graph into the canvas on the first draw (the size is unknown before that). */
     fit: string | null
     hover: number
     folders: string[]
@@ -88,7 +88,7 @@ export function KbGraph({ nodes: input, edges: inputEdges, focus, onOpen }: Prop
   const [folders, setFolders] = useState<string[]>([])
   const draw = useRef<() => void>(() => {})
 
-  // Розкладка один раз на набір даних.
+  // Layout once per data set.
   useEffect(() => {
     const index = new Map(input.map((n, i) => [n.id, i]))
     const edges = inputEdges.map(([a, b]) => [index.get(a)!, index.get(b)!] as [number, number]).filter(([a, b]) => a != null && b != null)
@@ -104,10 +104,10 @@ export function KbGraph({ nodes: input, edges: inputEdges, focus, onOpen }: Prop
     }
     const fs = [...new Set(input.map((n) => n.folder))].sort((a, b) => a.localeCompare(b, 'uk'))
     setFolders(fs)
-    // Сховище оновилось під час перегляду: старі вузли лишаються на місцях, вид не скидається.
+    // The vault updated while viewing: old nodes stay in place, the view is not reset.
     const prev = state.current
     const was = new Map(prev?.nodes.map((n) => [n.id, n]))
-    // Старт: вузли однієї папки поруч, щоб розкладка збиралась у зрозумілі кластери.
+    // Start: nodes of one folder next to each other, so the layout gathers into understandable clusters.
     const nodes: Node[] = input.map((n, i) => {
       const fi = fs.indexOf(n.folder)
       const angle = (fi / Math.max(1, fs.length)) * Math.PI * 2
@@ -136,7 +136,7 @@ export function KbGraph({ nodes: input, edges: inputEdges, focus, onOpen }: Prop
     draw.current()
   }, [input, inputEdges, focus])
 
-  // Малювання.
+  // Drawing.
   useEffect(() => {
     const el = canvas.current!
     const ctx = el.getContext('2d')!
@@ -154,7 +154,7 @@ export function KbGraph({ nodes: input, edges: inputEdges, focus, onOpen }: Prop
       ctx.clearRect(0, 0, w, h)
       if (!st) return
       if (st.fit !== null && w > 0 && h > 0) {
-        // Увесь граф у кадрі; якщо відкрили з нотатки — центр на ній і її сусідах.
+        // The whole graph in frame; if opened from a note — centred on it and its neighbours.
         const fi = st.fit ? st.nodes.findIndex((n) => n.id === st.fit) : -1
         const pick = fi >= 0 ? [fi, ...(st.neighbors.get(fi) ?? [])] : st.nodes.map((_, i) => i)
         const xs = pick.map((i) => st.nodes[i]!.x)
@@ -198,7 +198,7 @@ export function KbGraph({ nodes: input, edges: inputEdges, focus, onOpen }: Prop
         const showLabel = i === active || (near && near.has(i)) || view.s > 1.15 || n.deg >= 8
         if (showLabel) labels.push({ i, x: tx(n.x), y: ty(n.y) + r + 13, dim: Boolean(dim), prio: i === active ? 1e9 : n.deg + (near?.has(i) ? 1000 : 0) })
       })
-      // Підписи без накладок: спершу важливіші (активна нотатка, сусіди, вузли з багатьма зв'язками).
+      // Labels without overlaps: more important ones first (the active note, neighbours, nodes with many links).
       labels.sort((a, b) => b.prio - a.prio)
       const placed: { x0: number; x1: number; y0: number; y1: number }[] = []
       ctx.textAlign = 'center'
@@ -212,7 +212,7 @@ export function KbGraph({ nodes: input, edges: inputEdges, focus, onOpen }: Prop
         if (!main && placed.some((b) => box.x0 < b.x1 && box.x1 > b.x0 && box.y0 < b.y1 && box.y1 > b.y0)) continue
         placed.push(box)
         ctx.globalAlpha = l.dim ? 0.3 : 1
-        // Підкладка під текстом, щоб його не перекреслювали лінії.
+        // Backing under the text so lines don't strike through it.
         ctx.fillStyle = dark ? 'rgba(33,33,33,0.85)' : 'rgba(255,255,255,0.85)'
         ctx.fillRect(box.x0, box.y0, box.x1 - box.x0, box.y1 - box.y0)
         ctx.fillStyle = dark ? '#ececec' : '#0d0d0d'
@@ -227,7 +227,7 @@ export function KbGraph({ nodes: input, edges: inputEdges, focus, onOpen }: Prop
     return () => ro.disconnect()
   }, [focus])
 
-  // Жести: перетягування, масштаб коліщатком і двома пальцями, натискання на вузол.
+  // Gestures: drag, wheel and pinch zoom, tap on a node.
   useEffect(() => {
     const el = canvas.current!
     const pointers = new Map<number, { x: number; y: number }>()
@@ -311,7 +311,7 @@ export function KbGraph({ nodes: input, edges: inputEdges, focus, onOpen }: Prop
     el.addEventListener('pointerdown', down)
     el.addEventListener('pointermove', move)
     el.addEventListener('pointerup', up)
-    // Скасований дотик (прокрутка сторінки, системний жест) — не клік по вузлу.
+    // A cancelled touch (page scroll, system gesture) — not a click on a node.
     const cancel = (e: PointerEvent) => {
       pointers.delete(e.pointerId)
       if (pointers.size < 2) pinch = 0
@@ -335,7 +335,7 @@ export function KbGraph({ nodes: input, edges: inputEdges, focus, onOpen }: Prop
         {folders.map((f) => (
           <span key={f || '—'} className="kb-legend-item">
             <span className="kb-dot" style={{ background: folderColor(folders, f) }} />
-            {f || t('Корінь')}
+            {f || t('Root')}
           </span>
         ))}
       </div>

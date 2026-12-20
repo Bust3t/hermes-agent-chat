@@ -1,4 +1,4 @@
-// Задачі за розкладом (cron Hermes) і чати, у які вони пишуть.
+// Scheduled jobs (Hermes cron) and the chats they write to.
 import type { Job, JobChatInfo, Part } from '../../src/shared.ts'
 import { deleteChat, getChat, listMessages } from '../db.ts'
 import { emitChat } from '../events.ts'
@@ -8,7 +8,7 @@ import { newJobChat } from '../inbox.ts'
 import { chatForJob, linkedChats, refreshJobLinks } from '../jobLinks.ts'
 import { createJob, deleteJob, getJob, jobAction, jobRuns, listJobs, runOutput, updateJob } from '../jobs.ts'
 
-/** Чати, у які пишуть задачі, з останнім результатом. */
+/** Chats that jobs write to, with the latest result. */
 function jobChats(): JobChatInfo[] {
   const out: JobChatInfo[] = []
   for (const id of linkedChats()) {
@@ -25,9 +25,9 @@ function jobChats(): JobChatInfo[] {
       .slice(0, 220)
     out.push({
       id,
-      title: chat.title || 'Без назви',
+      title: chat.title || 'Untitled',
       updatedAt: chat.updatedAt,
-      last: m ? { text: text || `Файли: ${m.attachments.map((a) => a.name).join(', ')}`, at: m.createdAt, ...(d?.job ? { job: d.job } : {}) } : null,
+      last: m ? { text: text || `Files: ${m.attachments.map((a) => a.name).join(', ')}`, at: m.createdAt, ...(d?.job ? { job: d.job } : {}) } : null,
     })
   }
   return out.sort((a, b) => (b.last?.at ?? b.updatedAt) - (a.last?.at ?? a.updatedAt))
@@ -36,8 +36,8 @@ function jobChats(): JobChatInfo[] {
 type JobBody = { deliver?: unknown; name?: unknown }
 
 /**
- * deliver «webchat:new» — створити задачі окремий чат і писати в нього. Чат з'являється лише тоді,
- * коли Hermes прийняв задачу: якщо відмовив, порожній чат прибираємо.
+ * deliver "webchat:new" — create a separate chat for the job and write into it. The chat appears only
+ * once Hermes has accepted the job: if it refused, we remove the empty chat.
  */
 async function withNewChat<T>(body: JobBody, name: () => Promise<string>, save: (body: JobBody) => Promise<T>): Promise<T> {
   const targets = typeof body.deliver === 'string' ? body.deliver.split(',').map((t) => t.trim()) : []
@@ -55,7 +55,7 @@ async function withNewChat<T>(body: JobBody, name: () => Promise<string>, save: 
 
 const withChat = (job: Job) => ({ ...job, chatId: chatForJob(job.id) })
 
-/** Після зміни задачі: перечитати, куди пишуть задачі, і оновити зачеплені чати у вкладках. */
+/** After a job changes: re-read where jobs write and refresh the affected chats in the tabs. */
 async function relink() {
   for (const id of await refreshJobLinks()) emitChat(id)
 }
@@ -73,8 +73,8 @@ export async function jobRoutes({ req, res, path, method }: Ctx): Promise<boolea
       return send(res, 200, jobChats())
     }
     if (path === '/api/jobs' && method === 'POST') {
-      const job = await withNewChat(await readJson<JobBody>(req), async () => 'Задача', createJob)
-      // Зв'язок задачі з чатом має бути вже у відповіді.
+      const job = await withNewChat(await readJson<JobBody>(req), async () => 'Job', createJob)
+      // The job-to-chat link must already be in the response.
       await relink()
       return send(res, 200, withChat(job))
     }

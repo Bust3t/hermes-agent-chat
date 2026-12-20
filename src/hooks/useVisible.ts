@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 
-/** Вкладка чи застосунок зараз на екрані (не згорнуті, не у фоні). */
+/** The tab or app is on screen right now (not minimised, not in the background). */
 export function useVisible() {
   const [visible, setVisible] = useState(() => document.visibilityState === 'visible')
   useEffect(() => {

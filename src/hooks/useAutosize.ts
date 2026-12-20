@@ -1,6 +1,6 @@
 import { type RefObject, useEffect } from 'react'
 
-/** Поле вводу росте за текстом, але не вище max пікселів. */
+/** The input field grows with the text, but not taller than max pixels. */
 export function useAutosize(ref: RefObject<HTMLTextAreaElement | null>, value: unknown, max: number) {
   useEffect(() => {
     const el = ref.current

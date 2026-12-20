@@ -1,4 +1,4 @@
-// Редактор розкладу задачі: щодня, по днях, інтервал, одноразово або cron-вираз.
+// Job schedule editor: daily, on days of the week, interval, once, or a cron expression.
 import { Globe, Repeat } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { api } from '../api.ts'
@@ -7,7 +7,7 @@ import { DAYS, type Draft, MODES, describeDraft, draftValid, fromDraft } from '.
 
 type Zone = { timezone: string; configured: boolean }
 
-/** Один пояс може мати кілька назв (Europe/Kyiv і Europe/Kiev): порівнюємо канонічну. */
+/** One zone can have several names (Europe/Kyiv and Europe/Kiev): compare the canonical one. */
 function canonical(tz: string): string {
   try {
     return new Intl.DateTimeFormat('en', { timeZone: tz }).resolvedOptions().timeZone
@@ -18,8 +18,8 @@ function canonical(tz: string): string {
 let zone: Promise<Zone | null> | null = null
 
 /**
- * Час у розкладі Hermes рахує у своєму поясі, а не в поясі браузера. Якщо вони різні або пояс у Hermes
- * не задано (тоді після переходу на літній чи зимовий час задача зсувається на годину) — кажемо про це.
+ * Hermes counts the schedule time in its own timezone, not the browser's. If they differ or Hermes has no timezone
+ * set (then after switching to daylight saving or winter time the job shifts by an hour) — we say so.
  */
 function ZoneNote() {
   const [z, setZ] = useState<Zone | null>(null)
@@ -36,15 +36,15 @@ function ZoneNote() {
   if (!z.configured) {
     return (
       <div className="sched-zone">
-        <Globe size={14} /> {t('Час за годинником сервера ({zone}). Щоб задачі не зсувались на годину після переходу на літній чи зимовий час, задай', { zone: z.timezone })}{' '}
-        <code>timezone: {local}</code> {t('у config.yaml Hermes.')}
+        <Globe size={14} /> {t('Server clock time ({zone}). To keep jobs from shifting an hour when daylight saving changes, set', { zone: z.timezone })}{' '}
+        <code>timezone: {local}</code> {t('in Hermes config.yaml.')}
       </div>
     )
   }
   if (canonical(z.timezone) === canonical(local)) return null
   return (
     <div className="sched-zone">
-      <Globe size={14} /> {t('Час за поясом Hermes: {zone}', { zone: z.timezone })}
+      <Globe size={14} /> {t('Hermes timezone: {zone}', { zone: z.timezone })}
     </div>
   )
 }
@@ -92,13 +92,13 @@ export function ScheduleEditor({ value, onChange }: { value: Draft; onChange: (d
       )}
       {'time' in value && (
         <label className="field-inline">
-          <span>{t('Час')}</span>
+          <span>{t('Time')}</span>
           <input type="time" value={value.time} onChange={(e) => onChange({ ...value, time: e.target.value })} />
         </label>
       )}
       {value.mode === 'interval' && (
         <div className="field-inline">
-          <span>{t('Кожні')}</span>
+          <span>{t('Every')}</span>
           <input
             type="number"
             inputMode="numeric"
@@ -109,9 +109,9 @@ export function ScheduleEditor({ value, onChange }: { value: Draft; onChange: (d
           <div className="seg seg-small">
             {(
               [
-                ['m', 'хв'],
-                ['h', 'год'],
-                ['d', 'дн'],
+                ['m', 'min'],
+                ['h', 'h'],
+                ['d', 'd'],
               ] as const
             ).map(([u, l]) => (
               <button key={u} type="button" aria-pressed={value.unit === u} className={value.unit === u ? 'is-on' : ''} onClick={() => onChange({ ...value, unit: u })}>
@@ -123,13 +123,13 @@ export function ScheduleEditor({ value, onChange }: { value: Draft; onChange: (d
       )}
       {value.mode === 'once' && (
         <label className="field-inline">
-          <span>{t('Коли')}</span>
+          <span>{t('When')}</span>
           <input type="datetime-local" value={value.at} onChange={(e) => onChange({ ...value, at: e.target.value })} />
         </label>
       )}
       {value.mode === 'cron' && (
         <label className="field-inline">
-          <span>{t('Вираз')}</span>
+          <span>{t('Expression')}</span>
           <input className="mono" value={value.expr} placeholder="0 9 * * 1-5" onChange={(e) => onChange({ ...value, expr: e.target.value })} autoCapitalize="off" autoCorrect="off" spellCheck={false} />
         </label>
       )}

@@ -1,4 +1,4 @@
-// Налаштування, сховище, експорт, моделі й команди Hermes, картки посилань.
+// Settings, storage, export, Hermes models and commands, link cards.
 import { execFileSync } from 'node:child_process'
 import { readFileSync, statSync } from 'node:fs'
 import { join } from 'node:path'
@@ -15,13 +15,13 @@ import { translate } from '../translate.ts'
 import { unfurl } from '../unfurl.ts'
 import { VAULT_ENABLED, vaultInfo } from '../vault.ts'
 
-/** Версія для «Про застосунок»: з package.json, а в git-копії ще й коміт. */
+/** Version for "About": from package.json, and in a git copy also the commit. */
 export const VERSION = (() => {
-  let version = 'невідома'
+  let version = 'unknown'
   try {
     version = String((JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8')) as { version?: string }).version ?? version)
   } catch {
-    /* немає package.json */
+    /* no package.json */
   }
   try {
     const sha = execFileSync('git', ['rev-parse', '--short', 'HEAD'], { cwd: ROOT, timeout: 3000, stdio: ['ignore', 'pipe', 'ignore'] }).toString().trim()
@@ -48,23 +48,23 @@ function storageInfo(): StorageInfo {
     try {
       dbBytes += statSync(join(DATA_DIR, f)).size
     } catch {
-      /* немає файлу */
+      /* no file */
     }
   }
   return { files, bytes, macFiles, linkCache: countLinkPreviews(), dbBytes }
 }
 
-/** Усі чати одним Markdown-файлом: заголовки, хто що сказав, назви файлів. */
+/** All chats in one Markdown file: headings, who said what, file names. */
 function exportMarkdown(): string {
   const fmt = new Intl.DateTimeFormat('uk', { dateStyle: 'long', timeStyle: 'short' })
-  const out = [`# Чати з Hermes`, '', `Експорт від ${fmt.format(Date.now())}.`, '']
+  const out = [`# Chats with Hermes`, '', `Exported ${fmt.format(Date.now())}.`, '']
   for (const chat of listChats()) {
-    out.push('---', '', `## ${chat.title || 'Без назви'}`, '', `_${fmt.format(chat.createdAt)}_`, '')
+    out.push('---', '', `## ${chat.title || 'Untitled'}`, '', `_${fmt.format(chat.createdAt)}_`, '')
     for (const m of listMessages(chat.id)) {
       if (!m.text.trim() && !m.attachments.length) continue
-      out.push(`### ${m.role === 'user' ? 'Я' : 'Hermes'} · ${fmt.format(m.createdAt)}`, '')
+      out.push(`### ${m.role === 'user' ? 'Me' : 'Hermes'} · ${fmt.format(m.createdAt)}`, '')
       if (m.text.trim()) out.push(m.text.trim(), '')
-      for (const a of m.attachments) out.push(`📎 ${a.name} (${Math.max(1, Math.round(a.size / 1024))} КБ)`)
+      for (const a of m.attachments) out.push(`📎 ${a.name} (${Math.max(1, Math.round(a.size / 1024))} KB)`)
       if (m.attachments.length) out.push('')
     }
   }
@@ -72,16 +72,16 @@ function exportMarkdown(): string {
 }
 
 export async function settingsRoutes({ req, res, url, path, method }: Ctx): Promise<boolean> {
-  // Картка посилання з повідомлення: заголовок, опис, картинка. Сервер читає сторінку сам (див. unfurl.ts).
+  // Link card from a message: title, description, image. The server reads the page itself (see unfurl.ts).
   if (path === '/api/unfurl' && method === 'GET') {
     const target = url.searchParams.get('url') ?? ''
-    if (!/^https?:\/\//i.test(target) || target.length > 2000) throw new HttpError(400, 'Некоректне посилання')
+    if (!/^https?:\/\//i.test(target) || target.length > 2000) throw new HttpError(400, 'Invalid link')
     return send(res, 200, await unfurl(target), { 'Cache-Control': 'private, max-age=3600' })
   }
-  // Переклад описів (каталоги Hermes англійською) допоміжною моделлю Hermes; див. translate.ts.
+  // Translating descriptions (Hermes catalogs are in English) with Hermes' auxiliary model; see translate.ts.
   if (path === '/api/translate' && method === 'POST') {
     const { texts } = await readJson<{ texts?: unknown }>(req)
-    if (!Array.isArray(texts) || !texts.length || !texts.every((t) => typeof t === 'string')) throw new HttpError(400, 'Потрібно texts')
+    if (!Array.isArray(texts) || !texts.length || !texts.every((t) => typeof t === 'string')) throw new HttpError(400, 'texts is required')
     return send(res, 200, { translations: await translate(texts as string[]) })
   }
   if (path === '/api/presence' && method === 'POST') {
