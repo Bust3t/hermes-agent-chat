@@ -230,7 +230,7 @@ export function deleteMessagesFrom(chatId: string, createdAt: number) {
 
 export function updateChat(
   id: string,
-  patch: { title?: string; titleSource?: string; pinned?: boolean; model?: ModelChoice; touch?: boolean; sessionId?: string; control?: Chat['control']; mode?: ChatMode; listId?: string | null },
+  patch: { title?: string; titleSource?: string; pinned?: boolean; model?: ModelChoice; touch?: boolean; sessionId?: string; control?: Chat['control']; mode?: ChatMode; listId?: string | null; updatedAt?: number },
 ) {
   const sets: string[] = []
   const args: (string | number | null)[] = []
@@ -269,6 +269,10 @@ export function updateChat(
   if (patch.touch) {
     sets.push('updated_at = ?')
     args.push(Date.now())
+  }
+  if (patch.updatedAt !== undefined) {
+    sets.push('updated_at = ?')
+    args.push(patch.updatedAt)
   }
   if (!sets.length) return
   db.prepare(`UPDATE chats SET ${sets.join(', ')} WHERE id = ?`).run(...args, id)

@@ -38,6 +38,7 @@ import {
   nativeStop,
 } from '../native.ts'
 import { setMuted } from '../push.ts'
+import { syncGatewayChats } from '../sync.ts'
 import { MAX_RECORDING, speech, transcribe } from '../voice.ts'
 import { serveFile } from './files.ts'
 import { newId } from '../util.ts'
@@ -125,7 +126,11 @@ async function removeChat(chat: ChatRow) {
 }
 
 export async function chatRoutes({ req, res, path, method }: Ctx): Promise<boolean> {
-  if (path === '/api/chats' && method === 'GET') return send(res, 200, listChats().map(publicChat))
+  if (path === '/api/chats' && method === 'GET') {
+    // Запускає синхронізацію з desktop-сесіями Hermes у фоні: нові чати прийдуть SSE-подією, список не гальмуємо.
+    void syncGatewayChats()
+    return send(res, 200, listChats().map(publicChat))
+  }
   if (path === '/api/messages' && method === 'POST') return send(res, 200, await sendMessage(await readJson(req)))
 
   // Видалити всі чати. Потрібне підтвердження словом, щоб випадковий запит нічого не стер.
