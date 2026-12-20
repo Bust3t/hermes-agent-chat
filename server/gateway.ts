@@ -2,10 +2,8 @@
 import { type ChildProcessWithoutNullStreams, spawn } from 'node:child_process'
 import { delimiter, join } from 'node:path'
 import { createInterface } from 'node:readline'
-import { HERMES_AGENT_DIR, HERMES_HOME, HERMES_PYTHON } from './config.ts'
+import { HERMES_HOME, resolveHermesAgentDir, resolveHermesPython } from './config.ts'
 
-const HERMES = HERMES_AGENT_DIR
-const PYTHON = HERMES_PYTHON
 const BRIDGE = join(import.meta.dirname, 'bridge.py')
 
 export class GatewayError extends Error {
@@ -78,11 +76,13 @@ class Gateway {
 
   start() {
     if (this.child || this.stopped) return
-    const child = spawn(PYTHON, [BRIDGE], {
+    // Шляхи пере-резольвимо на кожен запуск: після оновлення Hermes міст сам підхопить нову теку.
+    const hermes = resolveHermesAgentDir()
+    const child = spawn(resolveHermesPython(hermes), [BRIDGE], {
       // Windows: keep the child's cwd out of the sealed WindowsApps directory.
-      cwd: process.platform === 'win32' ? HERMES_HOME : HERMES,
+      cwd: process.platform === 'win32' ? HERMES_HOME : hermes,
       // Windows: the sealed tools-python has no venv site-packages (websockets etc.); add them explicitly.
-      env: { ...process.env, PYTHONPATH: process.platform === 'win32' ? [HERMES, join(HERMES, '..', 'venv', 'Lib', 'site-packages')].join(delimiter) : HERMES, HERMES_HOME, PYTHONUNBUFFERED: '1' },
+      env: { ...process.env, PYTHONPATH: process.platform === 'win32' ? [hermes, join(hermes, '..', 'venv', 'Lib', 'site-packages')].join(delimiter) : hermes, HERMES_HOME, PYTHONUNBUFFERED: '1' },
       stdio: ['pipe', 'pipe', 'pipe'],
     })
     this.child = child
