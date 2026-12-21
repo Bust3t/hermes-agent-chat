@@ -28,7 +28,7 @@ export async function pluginReturnRoute({ res, url, path, method }: Ctx): Promis
   const m = path.match(/^\/api\/plugins\/oauth\/([\w.-]+)$/)
   if (!m || method !== 'GET') return false
   const r = await oauthReturn(m[1]!, url.searchParams)
-  const html = `<!doctype html><html lang="uk"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Hermes</title><style>body{font:17px/1.5 system-ui,sans-serif;display:grid;place-items:center;min-height:90vh;margin:0 16px;background:#fff;color:#0d0d0d}
 @media (prefers-color-scheme:dark){body{background:#212121;color:#ececec}}main{max-width:420px;text-align:center}a{color:inherit}</style></head>
 <body><main><h1>${r.ok ? 'Sign-in received' : 'Failed'}</h1><p>${escHtml(r.text)}</p><p><a href="/plugins">Back to plugins</a></p></main></body></html>`
