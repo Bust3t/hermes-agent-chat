@@ -5,11 +5,13 @@ import type {
   ChatList,
   ChatMode,
   ChatPrefs,
+  ChatResources,
   Job,
   JobChatInfo,
   JobRun,
   LinkPreview,
   Message,
+  MessagesPage,
   ModelChoice,
   ModelOptions,
   Extension,
@@ -35,11 +37,21 @@ export const api = {
   login: (username: string, password: string) => req('POST', '/api/login', { username, password }),
   logout: () => req('POST', '/api/logout'),
   chats: () => req<Chat[]>('GET', '/api/chats'),
-  chat: (id: string) => req<{ chat: Chat; messages: Message[] }>('GET', `/api/chats/${id}`),
+  chat: (id: string) => req<MessagesPage & { chat: Chat }>('GET', `/api/chats/${id}`),
   patchChat: (id: string, patch: { title?: string; pinned?: boolean; model?: ModelChoice; mode?: ChatMode; listId?: string | null; muted?: boolean }) =>
     req<Chat>('PATCH', `/api/chats/${id}`, patch),
   deleteChat: (id: string) => req('DELETE', `/api/chats/${id}`),
   markRead: (id: string) => req('POST', `/api/chats/${id}/read`),
+  /** An older page of a chat's messages; `before` is the cursor (the oldest loaded message id). */
+  messages: (id: string, opts: { before?: string | null; limit?: number } = {}) => {
+    const q = new URLSearchParams()
+    if (opts.before) q.set('before', opts.before)
+    if (opts.limit) q.set('limit', String(opts.limit))
+    const s = q.toString()
+    return req<MessagesPage>('GET', `/api/chats/${id}/messages${s ? `?${s}` : ''}`)
+  },
+  /** Media, files and links from the whole conversation — the resources sheet's data. */
+  resources: (id: string) => req<ChatResources>('GET', `/api/chats/${id}/resources`),
   send: (body: { chatId?: string; text: string; attachments: string[]; model?: ModelChoice; mode?: ChatMode; listId?: string }) =>
     req<{ chat: Chat; messages: Message[] }>('POST', '/api/messages', body),
   stop: (messageId: string) => req('POST', `/api/messages/${messageId}/stop`),

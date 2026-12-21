@@ -62,7 +62,7 @@ export default function App() {
     },
     onError: flash,
   })
-  const { chats, lists, messages, applyChat, loadChat } = store
+  const { chats, lists, messages, pages, applyChat, loadChat, loadOlder } = store
 
   /** The list in which the next new chat will be created. */
   const [newListId, setNewListId] = useState<string | null>(null)
@@ -107,6 +107,7 @@ export default function App() {
   /** Unread in chats with notifications: the number on the app icon and on the menu button. */
   const unreadTotal = chats.reduce((n, c) => n + (c.muted ? 0 : c.unread), 0)
   const list = currentId ? messages[currentId] : undefined
+  const chatPage = currentId ? pages[currentId] : undefined
   const runningMsg = list?.findLast((m) => m.role === 'assistant' && ACTIVE.has(m.status)) ?? null
   const asking = runningMsg?.parts.find((p): p is Extract<Part, { type: 'clarify' }> => p.type === 'clarify' && p.state === 'pending') ?? null
 
@@ -459,6 +460,11 @@ export default function App() {
             chat={current}
             list={list}
             loading={Boolean(currentId) && !list}
+            hasMore={chatPage?.hasMore ?? false}
+            loadingOlder={chatPage?.loading ?? false}
+            onLoadOlder={() => {
+              if (currentId) void loadOlder(currentId)
+            }}
             actions={actions}
             composer={composerEl}
             welcomeNote={

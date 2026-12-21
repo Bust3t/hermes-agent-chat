@@ -1,5 +1,6 @@
 // Chats, lists and messages: sending, steering the Hermes run, retry, edit, branches.
-import type { Attachment, ChatMode, ModelChoice } from '../../src/shared.ts'
+import { answerUrls, findUrls } from '../../src/links.ts'
+import type { Attachment, ChatMode, ChatResources, MessagesPage, ModelChoice } from '../../src/shared.ts'
 import {
   type ChatRow,
   createChat,
@@ -12,6 +13,7 @@ import {
   listChats,
   listLists,
   listMessages,
+  listMessagesPage,
   markRead,
   publicMessage,
   updateChat,
@@ -61,10 +63,40 @@ async function native<T>(fn: () => Promise<T>): Promise<T> {
   }
 }
 
-const chatView = (chat: ChatRow) => ({
-  chat: publicChat(getChat(chat.id) ?? chat),
-  messages: listMessages(chat.id).map((x) => publicMessage(liveMessage(x.id) ?? x)),
-})
+/** Messages per page when a chat is opened or paged — keeps the first paint small; older history
+ *  arrives as the user scrolls up. Tunable. */
+const PAGE = 50
+
+const isMedia = (a: Attachment) => Boolean(a.id) && /^(image|video)\//.test(a.mime)
+
+/** The newest page of a chat plus the cursor (`nextBefore`) for the next older page. */
+const chatView = (chat: ChatRow) => {
+  const { rows, hasMore } = listMessagesPage(chat.id, { limit: PAGE })
+  return {
+    chat: publicChat(getChat(chat.id) ?? chat),
+    messages: rows.map((x) => publicMessage(liveMessage(x.id) ?? x)),
+    hasMore,
+    nextBefore: rows.length ? rows[0]!.id : null,
+  }
+}
+
+/** Media, files and links across the WHOLE conversation, newest first — what the resources sheet shows.
+ *  Extracted here (links.ts is shared with the client) so the sheet never needs the full history loaded. */
+function chatResourcesOf(chatId: string): ChatResources {
+  const out: ChatResources = { media: [], files: [], links: [] }
+  for (const m of listMessages(chatId)) {
+    const ref = { messageId: m.id, role: m.role, createdAt: m.createdAt }
+    for (const a of m.attachments) (isMedia(a) ? out.media : out.files).push({ ...ref, attachment: a })
+    if (!m.text || m.text.startsWith('/')) continue
+    const urls = m.role === 'assistant' ? (({ videos, links }) => [...videos, ...links])(answerUrls(m.text, 100)) : findUrls(m.text, 50)
+    for (const u of urls) out.links.push({ ...ref, url: u })
+  }
+  // listMessages is oldest-first; the sheet lists newest on top.
+  out.media.reverse()
+  out.files.reverse()
+  out.links.reverse()
+  return out
+}
 
 async function sendMessage(body: { chatId?: string; text?: string; attachments?: string[]; model?: ModelChoice; mode?: string; listId?: string }) {
   const text = String(body.text ?? '').trim()
@@ -125,7 +157,7 @@ async function removeChat(chat: ChatRow) {
   emit({ type: 'chat-deleted', chatId: chat.id })
 }
 
-export async function chatRoutes({ req, res, path, method }: Ctx): Promise<boolean> {
+export async function chatRoutes({ req, res, url, path, method }: Ctx): Promise<boolean> {
   if (path === '/api/chats' && method === 'GET') {
     // Starts a background sync with Hermes' desktop sessions: new chats arrive as an SSE event, so we don't stall the list.
     void syncGatewayChats()
@@ -239,6 +271,29 @@ export async function chatRoutes({ req, res, path, method }: Ctx): Promise<boole
     // Only session automation controls, no arbitrary commands.
     if (!command || !/^\/(goal|loop|heartbeat)( (pause|resume|clear|stop|off|status))?$/.test(command.trim())) throw new HttpError(400, 'Unknown action')
     return send(res, 200, { output: await native(() => nativeControl(chat, command.trim())) })
+  }
+
+  // Lazy loading: the newest page arrives with the chat; older pages come from here as the user scrolls up.
+  m = path.match(/^\/api\/chats\/([\w-]+)\/messages$/)
+  if (m && method === 'GET') {
+    const chat = getChat(m[1]!)
+    if (!chat) throw new HttpError(404, 'Chat not found')
+    const limit = Math.min(200, Math.max(1, Number(url.searchParams.get('limit')) || PAGE))
+    const { rows, hasMore } = listMessagesPage(chat.id, { beforeId: url.searchParams.get('before'), limit })
+    const page: MessagesPage = {
+      messages: rows.map((x) => publicMessage(liveMessage(x.id) ?? x)),
+      hasMore,
+      nextBefore: rows.length ? rows[0]!.id : null,
+    }
+    return send(res, 200, page)
+  }
+
+  // The resources sheet's data for the whole conversation, without loading every message.
+  m = path.match(/^\/api\/chats\/([\w-]+)\/resources$/)
+  if (m && method === 'GET') {
+    const chat = getChat(m[1]!)
+    if (!chat) throw new HttpError(404, 'Chat not found')
+    return send(res, 200, chatResourcesOf(chat.id))
   }
 
   // Voice: a recording from the input box → text; Hermes' reply → audio (see voice.ts).

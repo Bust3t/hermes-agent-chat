@@ -1,5 +1,5 @@
 // Open chat: header, scrollable conversation, goal and jobs bars, input field.
-import { ArrowDown, FolderOpen, Menu, PanelLeftOpen, Share, SquarePen } from 'lucide-react'
+import { ArrowDown, FolderOpen, LoaderCircle, Menu, PanelLeftOpen, Share, SquarePen } from 'lucide-react'
 import { Fragment, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { on } from '../bus.ts'
 import { t } from '../i18n/index.ts'
@@ -16,6 +16,12 @@ type Props = {
   list: Message[] | undefined
   /** An opened chat not in memory yet (loading). */
   loading: boolean
+  /** Older messages exist beyond the loaded page (lazy loading). */
+  hasMore: boolean
+  /** A page of older messages is being fetched right now. */
+  loadingOlder: boolean
+  /** Fetch the next older page (scrolling near the top, or revealing an older resource). */
+  onLoadOlder: () => void
   actions: MessageActions
   composer: ReactNode
   /** Above the new-chat greeting (e.g. "New chat in the list …"). */
@@ -31,11 +37,13 @@ type Props = {
   flash: (e: unknown) => void
 }
 
-export function ChatPane({ chat, list, loading, actions, composer, welcomeNote, showNav, unread, onOpenSidebar, onNewChat, onShare, onQuote, flash }: Props) {
+export function ChatPane({ chat, list, loading, hasMore, loadingOlder, onLoadOlder, actions, composer, welcomeNote, showNav, unread, onOpenSidebar, onNewChat, onShare, onQuote, flash }: Props) {
   const scroller = useRef<HTMLDivElement>(null)
   /** Keep the conversation at the bottom until the person scrolls up themselves. */
   const stick = useRef(true)
   const [atBottom, setAtBottom] = useState(true)
+  /** Scroll anchor for a prepended older page: the viewport before the fetch, restored after, so nothing jumps. */
+  const anchor = useRef<{ top: number; height: number } | null>(null)
 
   // Another chat or a new question (sent, retried, edited) — back to the bottom.
   const lastUser = list?.findLast((m) => m.role === 'user')?.id
@@ -46,6 +54,13 @@ export function ChatPane({ chat, list, loading, actions, composer, welcomeNote, 
 
   useLayoutEffect(() => {
     const el = scroller.current
+    const a = anchor.current
+    if (el && a) {
+      // Older messages were prepended: shift by the added height so the same message stays under the viewport.
+      el.scrollTop = a.top + (el.scrollHeight - a.height)
+      anchor.current = null
+      return
+    }
     if (el && stick.current) el.scrollTop = el.scrollHeight
   }, [list])
 
@@ -66,25 +81,40 @@ export function ChatPane({ chat, list, loading, actions, composer, welcomeNote, 
   }, [hasThread])
 
   // "Show in chat" from resources: scroll to the message and highlight it briefly.
-  useEffect(
-    () =>
-      on('reveal', ({ id, att }) => {
-        const msg = document.getElementById(`msg-${id}`)
-        const el = (att && msg?.querySelector<HTMLElement>(`[data-att="${CSS.escape(att)}"]`)) || msg
-        if (!el) return
-        stick.current = false
-        el.scrollIntoView({ block: 'center', behavior: 'smooth' })
-        el.classList.remove('is-flash')
-        void el.offsetWidth
-        el.classList.add('is-flash')
-        setTimeout(() => el.classList.remove('is-flash'), 1800)
-      }),
-    [],
-  )
+  // Under lazy loading the message may sit on an older page: page back until it renders, then give up.
+  const [revealTarget, setRevealTarget] = useState<{ id: string; att?: string } | null>(null)
+  useEffect(() => on('reveal', ({ id, att }) => setRevealTarget({ id, att })), [])
+  const revealCtx = useRef({ hasMore, loadingOlder, onLoadOlder })
+  revealCtx.current = { hasMore, loadingOlder, onLoadOlder }
+  useEffect(() => {
+    if (!revealTarget) return
+    const msg = document.getElementById(`msg-${revealTarget.id}`)
+    const el = (revealTarget.att && msg?.querySelector<HTMLElement>(`[data-att="${CSS.escape(revealTarget.att)}"]`)) || msg
+    if (el) {
+      stick.current = false
+      el.scrollIntoView({ block: 'center', behavior: 'smooth' })
+      el.classList.remove('is-flash')
+      void el.offsetWidth
+      el.classList.add('is-flash')
+      setTimeout(() => el.classList.remove('is-flash'), 1800)
+      setRevealTarget(null)
+      return
+    }
+    if (revealCtx.current.hasMore && !revealCtx.current.loadingOlder) revealCtx.current.onLoadOlder()
+    else if (!revealCtx.current.hasMore) setRevealTarget(null)
+  }, [revealTarget, list])
 
   const [resources, setResources] = useState(false)
-  // Cheap check on every answer token; full parsing only when the sheet is open.
-  const hasResources = Boolean(list?.some((m) => m.attachments.length > 0 || m.text.includes('http')))
+  // Cheap check on every render: a resource in the loaded messages, or older pages that may still hold some.
+  const hasResources = hasMore || Boolean(list?.some((m) => m.attachments.length > 0 || m.text.includes('http')))
+
+  /** Record the viewport, then ask for the next older page. useChats guards against fetching it twice. */
+  const loadOlderAtTop = () => {
+    const el = scroller.current
+    if (!el || !hasMore || loadingOlder) return
+    anchor.current = { top: el.scrollTop, height: el.scrollHeight }
+    onLoadOlder()
+  }
 
   const onScroll = () => {
     const el = scroller.current
@@ -92,6 +122,8 @@ export function ChatPane({ chat, list, loading, actions, composer, welcomeNote, 
     const near = el.scrollHeight - el.scrollTop - el.clientHeight < 80
     stick.current = near
     setAtBottom(near)
+    // Near the top: fetch the next older page.
+    if (el.scrollTop < 240) loadOlderAtTop()
   }
 
   const header = (
@@ -162,6 +194,11 @@ export function ChatPane({ chat, list, loading, actions, composer, welcomeNote, 
       <SelectionAsk onAsk={onQuote} />
       <div className="thread" ref={scroller} onScroll={onScroll}>
         <div className="thread-inner" ref={inner}>
+          {loadingOlder && (
+            <div className="thread-loading" role="status" aria-label={t('Loading older messages')}>
+              <LoaderCircle className="spin" size={20} />
+            </div>
+          )}
           <ActionsContext.Provider value={actions}>
             {list.map((m, i) => (
               <Fragment key={m.id}>
@@ -181,7 +218,7 @@ export function ChatPane({ chat, list, loading, actions, composer, welcomeNote, 
         <GoalBar chat={chat} flash={flash} />
         {composer}
       </div>
-      {resources && <ResourcesSheet list={list} onClose={() => setResources(false)} />}
+      {resources && <ResourcesSheet chatId={chat.id} onClose={() => setResources(false)} />}
     </>
   )
 }

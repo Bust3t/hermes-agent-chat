@@ -36,10 +36,18 @@ type Events = {
 /** SSE events that arrived while the chat was loading: the snapshot from the server may be older than they are. */
 type Pending = { messages: Message[]; chat: Chat | null }
 
+/** Lazy-loading state for one chat: whether older messages exist, the cursor for the next older page, and whether one is being fetched. */
+type PageState = { hasMore: boolean; before: string | null; loading: boolean }
+
 export function useChats(enabled: boolean, events: Events) {
   const [chats, setChats] = useState<Chat[]>([])
   const [lists, setLists] = useState<ChatList[]>([])
   const [messages, setMessages] = useState<Record<string, Message[]>>({})
+  const [pages, setPages] = useState<Record<string, PageState>>({})
+  const pagesRef = useRef(pages)
+  pagesRef.current = pages
+  /** Ids with a page fetch in flight — the synchronous guard against loading the same page twice. */
+  const inflight = useRef(new Set<string>())
   const [kbVersion, setKbVersion] = useState(0)
   const [pluginsVersion, setPluginsVersion] = useState(0)
   const on = useRef(events)
@@ -61,6 +69,7 @@ export function useChats(enabled: boolean, events: Events) {
         let list = r.messages
         for (const m of buf.messages) list = upsert(list, m)
         setMessages((all) => ({ ...all, [id]: list }))
+        setPages((all) => ({ ...all, [id]: { hasMore: r.hasMore, before: r.nextBefore, loading: false } }))
         putChat(buf.chat ?? r.chat)
       } catch (e) {
         if ((e as { status?: number }).status === 404) on.current.onGone(id)
@@ -70,6 +79,27 @@ export function useChats(enabled: boolean, events: Events) {
     },
     [putChat],
   )
+
+  /** Prepend the next older page of a chat. Guarded: only when older messages exist and none is being fetched. */
+  const loadOlder = useCallback(async (id: string) => {
+    const st = pagesRef.current[id]
+    if (!st?.hasMore || inflight.current.has(id)) return
+    inflight.current.add(id)
+    setPages((all) => (all[id] ? { ...all, [id]: { ...all[id]!, loading: true } } : all))
+    try {
+      const r = await api.messages(id, { before: st.before })
+      setMessages((all) => {
+        let list = all[id] ?? []
+        for (const m of r.messages) list = upsert(list, m)
+        return { ...all, [id]: list }
+      })
+      setPages((all) => (all[id] ? { ...all, [id]: { hasMore: r.hasMore, before: r.nextBefore, loading: false } } : all))
+    } catch {
+      setPages((all) => (all[id] ? { ...all, [id]: { ...all[id]!, loading: false } } : all))
+    } finally {
+      inflight.current.delete(id)
+    }
+  }, [])
 
   /** The server's answer with the chat and messages (sending, retrying, editing). */
   const applyChat = useCallback(
@@ -125,6 +155,11 @@ export function useChats(enabled: boolean, events: Events) {
         const p = pending.current.get(e.chatId)
         if (p) p.messages = []
         setMessages((all) => (all[e.chatId] ? { ...all, [e.chatId]: [] } : all))
+        setPages((all) => {
+          const next = { ...all }
+          delete next[e.chatId]
+          return next
+        })
       } else if (e.type === 'lists') {
         setLists(e.lists)
       } else if (e.type === 'kb') {
@@ -212,5 +247,5 @@ export function useChats(enabled: boolean, events: Events) {
     setMessages({})
   }, [])
 
-  return { chats, lists, messages, kbVersion, pluginsVersion, loadChat, applyChat, patchChat, markRead, removeChat, createList, renameList, deleteList, clearAll }
+  return { chats, lists, messages, pages, kbVersion, pluginsVersion, loadChat, loadOlder, applyChat, patchChat, markRead, removeChat, createList, renameList, deleteList, clearAll }
 }

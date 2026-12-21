@@ -353,6 +353,26 @@ export function listMessages(chatId: string): MessageRow[] {
   return db.prepare('SELECT * FROM messages WHERE chat_id = ? ORDER BY created_at, rowid').all(chatId).map(toMessage)
 }
 
+/** One page of a conversation for lazy loading, newest last. Without `beforeId` this is the newest
+ *  `limit` messages; with it, the `limit` messages older than that cursor. Fetches one extra row to
+ *  report `hasMore`. Keyset on (created_at, rowid) — the order `listMessages` uses — so paging stays
+ *  stable while new messages append at the end. */
+export function listMessagesPage(chatId: string, opts: { beforeId?: string | null; limit: number }): { rows: MessageRow[]; hasMore: boolean } {
+  const limit = Math.max(1, Math.floor(opts.limit))
+  const cut = (fetched: Row[]) => ({ rows: fetched.slice(0, limit).map(toMessage).reverse(), hasMore: fetched.length > limit })
+  if (opts.beforeId) {
+    const anchor = db.prepare('SELECT created_at, rowid FROM messages WHERE id = ? AND chat_id = ?').get(opts.beforeId, chatId)
+    if (!anchor) return { rows: [], hasMore: false }
+    const at = Number(anchor.created_at)
+    return cut(
+      db
+        .prepare(`SELECT * FROM messages WHERE chat_id = ? AND (created_at < ? OR (created_at = ? AND rowid < ?)) ORDER BY created_at DESC, rowid DESC LIMIT ?`)
+        .all(chatId, at, at, Number(anchor.rowid), limit + 1),
+    )
+  }
+  return cut(db.prepare(`SELECT * FROM messages WHERE chat_id = ? ORDER BY created_at DESC, rowid DESC LIMIT ?`).all(chatId, limit + 1))
+}
+
 export function getMessage(id: string): MessageRow | null {
   const r = db.prepare('SELECT * FROM messages WHERE id = ?').get(id)
   return r ? toMessage(r) : null

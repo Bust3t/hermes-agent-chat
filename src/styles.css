@@ -131,6 +131,14 @@ a {
   }
 }
 
+/* Spinner at the top of the thread while an older page of messages loads. */
+.thread-loading {
+  display: flex;
+  justify-content: center;
+  padding: 12px 0 4px;
+  color: var(--text-3);
+}
+
 /* ---------- Buttons ---------- */
 
 .icon-btn {

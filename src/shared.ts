@@ -75,6 +75,25 @@ export type Message = {
   turn?: boolean
 }
 
+/** One page of a conversation for lazy loading: the messages newest-last, whether older ones exist, and
+ *  the cursor (oldest message id on the page) to send back as `before` for the next older page. */
+export type MessagesPage = {
+  messages: Message[]
+  hasMore: boolean
+  nextBefore: string | null
+}
+
+/** Where a resource was found: enough message context to label it and jump to it in the thread. */
+export type ResourceRef = { messageId: string; role: Message['role']; createdAt: number }
+
+/** The media, files and links collected from a whole conversation — what the resources sheet shows,
+ *  extracted server-side so the sheet never needs the full history loaded. Newest first in each list. */
+export type ChatResources = {
+  media: (ResourceRef & { attachment: Attachment })[]
+  files: (ResourceRef & { attachment: Attachment })[]
+  links: (ResourceRef & { url: string })[]
+}
+
 export type ModelChoice = { provider: string; model: string; effort?: string } | null
 
 /** State of the Hermes session automations: goal (/goal), loop (/loop), heartbeat (/heartbeat). */
