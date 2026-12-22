@@ -5,6 +5,8 @@ Read `CONTRIBUTING.md` (setup, checks) and `docs/ARCHITECTURE.md` (how the piece
 ## Workflow
 
 - `npm run check` must pass before every commit: typecheck (app, server, tests), oxlint, `node:test`, build.
+- Commit locally; never `git push` to any remote without the user's explicit confirmation (standing rule).
+- Cross-session work state for multi-session tasks: vault `Handoffs/` (Hermes skill `session-handoff`).
 - Node 22.18+ runs the server's TypeScript directly: erasable syntax only (no enums, no parameter properties),
   `.ts` extensions in imports.
 - Add dependencies with `npm install <pkg>` so `package-lock.json` stays in sync (deployments run `npm ci`).
