@@ -1,4 +1,5 @@
 // Chats, lists and messages: sending, steering the Hermes run, retry, edit, branches.
+import { extractArtifacts } from '../../src/artifacts.ts'
 import { answerUrls, findUrls } from '../../src/links.ts'
 import type { Attachment, ChatMode, ChatResources, MessagesPage, ModelChoice } from '../../src/shared.ts'
 import {
@@ -48,6 +49,22 @@ import { newId } from '../util.ts'
 const isMode = (v: unknown): v is ChatMode => v === 'ask' || v === 'auto' || v === 'plan'
 const LEGACY = 'This chat was created by an older version of the chat: you can read it, but continue the conversation in a new chat'
 
+/** CSP for one artifact's preview frame: its own inline scripts and styles run (the frame is sandboxed
+ *  without allow-same-origin, so it gets no origin back and cannot reach our API), plus https assets. */
+const ARTIFACT_CSP = [
+  "default-src 'none'",
+  "script-src 'unsafe-inline' 'unsafe-eval' https:",
+  "style-src 'unsafe-inline' https:",
+  "img-src 'self' data: blob: https:",
+  "media-src 'self' blob: https:",
+  "font-src 'self' data: https:",
+  "connect-src 'none'",
+  "frame-src 'none'",
+  "object-src 'none'",
+  "base-uri 'none'",
+  "form-action 'none'",
+].join('; ')
+
 function shortTitle(text: string) {
   const t = text.replace(/\s+/g, ' ').trim()
   return t.length > 60 ? t.slice(0, 57).trimEnd() + '…' : t
@@ -80,13 +97,14 @@ const chatView = (chat: ChatRow) => {
   }
 }
 
-/** Media, files and links across the WHOLE conversation, newest first — what the resources sheet shows.
+/** Media, files, links and artifacts across the WHOLE conversation, newest first — what the resources sheet shows.
  *  Extracted here (links.ts is shared with the client) so the sheet never needs the full history loaded. */
 function chatResourcesOf(chatId: string): ChatResources {
-  const out: ChatResources = { media: [], files: [], links: [] }
+  const out: ChatResources = { media: [], files: [], links: [], artifacts: [] }
   for (const m of listMessages(chatId)) {
     const ref = { messageId: m.id, role: m.role, createdAt: m.createdAt }
     for (const a of m.attachments) (isMedia(a) ? out.media : out.files).push({ ...ref, attachment: a })
+    extractArtifacts(m.text ?? '').forEach((a, n) => out.artifacts.push({ ...ref, n, lang: a.lang, title: a.title, size: a.code.length }))
     if (!m.text || m.text.startsWith('/')) continue
     const urls = m.role === 'assistant' ? (({ videos, links }) => [...videos, ...links])(answerUrls(m.text, 100)) : findUrls(m.text, 50)
     for (const u of urls) out.links.push({ ...ref, url: u })
@@ -95,6 +113,7 @@ function chatResourcesOf(chatId: string): ChatResources {
   out.media.reverse()
   out.files.reverse()
   out.links.reverse()
+  out.artifacts.reverse()
   return out
 }
 
@@ -297,6 +316,25 @@ export async function chatRoutes({ req, res, url, path, method }: Ctx): Promise<
     const chat = getChat(m[1]!)
     if (!chat) throw new HttpError(404, 'Chat not found')
     return send(res, 200, chatResourcesOf(chat.id))
+  }
+
+  // One artifact's code, for the preview frame. The frame is sandboxed without allow-same-origin,
+  // so the CSP below lets its own scripts and styles run while it can reach neither our API nor the network except https assets.
+  m = path.match(/^\/api\/artifacts\/([\w-]+)\/(\d+)$/)
+  if (m && method === 'GET') {
+    const msg = getMessage(m[1]!)
+    if (!msg) throw new HttpError(404, 'Message not found')
+    const artifact = extractArtifacts(msg.text ?? '')[Number(m[2])]
+    if (!artifact) throw new HttpError(404, 'Artifact not found')
+    res.writeHead(200, {
+      'Content-Type': artifact.lang === 'svg' ? 'image/svg+xml; charset=utf-8' : 'text/html; charset=utf-8',
+      'Content-Security-Policy': ARTIFACT_CSP,
+      'Cache-Control': 'no-store',
+      'X-Content-Type-Options': 'nosniff',
+      'Content-Length': String(Buffer.byteLength(artifact.code)),
+    })
+    res.end(artifact.code)
+    return true
   }
 
   // Voice: a recording from the input box → text; Hermes' reply → audio (see voice.ts).

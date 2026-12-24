@@ -1,19 +1,20 @@
 // Chat resources, like "Media and files" in messengers: images and videos, files and links from the whole conversation.
 // Tapping an item closes the sheet and scrolls the conversation to the message; the button on the right opens the resource itself.
 // The lists come from the server (GET /api/chats/:id/resources), so the sheet works without the full history loaded.
-import { ArrowUpRight, Eye, Globe, Play } from 'lucide-react'
+import { ArrowUpRight, Code, Eye, Globe, Play, Shapes } from 'lucide-react'
 import { useContext, useEffect, useState } from 'react'
 import { api, uploadUrl } from '../api.ts'
 import { emit } from '../bus.ts'
 import { fileKind, formatSize } from '../fileKind.ts'
 import { dateTimeFmt, t } from '../i18n/index.ts'
 import { youtubeId } from '../links.ts'
-import type { Attachment, ChatResources, LinkPreview, ResourceRef } from '../shared.ts'
+import type { ArtifactRef, Attachment, ChatResources, LinkPreview, ResourceRef } from '../shared.ts'
 import { openInViewer, viewKind } from '../viewer.ts'
+import { ArtifactPreview } from './ArtifactPreview.tsx'
 import { PreviewContext } from './Links.tsx'
 import { Sheet } from './ui/Sheet.tsx'
 
-type Tab = 'media' | 'files' | 'links'
+type Tab = 'media' | 'files' | 'links' | 'artifacts'
 
 const when = (r: ResourceRef) => dateTimeFmt({ day: 'numeric', month: 'short' }).format(r.createdAt)
 const who = (r: ResourceRef) => (r.role === 'assistant' ? 'Hermes' : t('You'))
@@ -91,17 +92,39 @@ function FileRow({ meta, a, onReveal }: { meta: ResourceRef; a: Attachment; onRe
   )
 }
 
-const LABELS: Record<Tab, string> = { media: 'Media', files: 'Files', links: 'Links' }
+const LABELS: Record<Tab, string> = { media: 'Media', files: 'Files', links: 'Links', artifacts: 'Artifacts' }
 const EMPTY: Record<Tab, string> = {
   media: 'No images or videos in this chat yet',
   files: 'No files in this chat yet',
   links: 'No links in this chat yet',
+  artifacts: 'No artifacts in this chat yet',
+}
+
+/** An html/svg artifact from a message: tap opens the sandboxed preview sheet. */
+function ArtifactRow({ a, onOpen }: { a: ArtifactRef; onOpen: () => void }) {
+  const Icon = a.lang === 'svg' ? Shapes : Code
+  return (
+    <li className="res-row">
+      <button type="button" className="res-main" onClick={onOpen}>
+        <span className={`res-icon att-file-icon`} style={{ background: a.lang === 'svg' ? '#7c3aed' : '#2563eb' }}>
+          <Icon size={18} />
+        </span>
+        <span className="res-text">
+          <span className="res-name">{a.title}</span>
+          <span className="res-meta">
+            {a.lang.toUpperCase()} · {formatSize(a.size)} · {who(a)} · {when(a)}
+          </span>
+        </span>
+      </button>
+    </li>
+  )
 }
 
 export function ResourcesSheet({ chatId, onClose }: { chatId: string; onClose: () => void }) {
   const [res, setRes] = useState<ChatResources | null>(null)
   const [failed, setFailed] = useState(false)
   const [tab, setTab] = useState<Tab>('media')
+  const [preview, setPreview] = useState<ArtifactRef | null>(null)
   useEffect(() => {
     let alive = true
     api
@@ -110,7 +133,7 @@ export function ResourcesSheet({ chatId, onClose }: { chatId: string; onClose: (
         if (!alive) return
         setRes(r)
         // Open on the first tab that has something.
-        const first = (['media', 'files', 'links'] as const).find((k) => r[k].length > 0)
+        const first = (['media', 'files', 'links', 'artifacts'] as const).find((k) => r[k].length > 0)
         if (first) setTab(first)
       })
       .catch(() => alive && setFailed(true))
@@ -130,7 +153,7 @@ export function ResourcesSheet({ chatId, onClose }: { chatId: string; onClose: (
       ) : (
         <>
           <div className="seg seg-wide res-tabs" role="tablist">
-            {(['media', 'files', 'links'] as const).map((k) => (
+            {(['media', 'files', 'links', 'artifacts'] as const).map((k) => (
               <button key={k} type="button" role="tab" aria-selected={k === tab} className={k === tab ? 'is-on' : ''} onClick={() => setTab(k)}>
                 {t(LABELS[k])}
                 {res[k].length > 0 && <span className="res-count">{res[k].length}</span>}
@@ -178,6 +201,17 @@ export function ResourcesSheet({ chatId, onClose }: { chatId: string; onClose: (
             ) : (
               <p className="res-empty">{t(EMPTY.links)}</p>
             ))}
+          {tab === 'artifacts' &&
+            (res.artifacts.length ? (
+              <ul className="res-list">
+                {res.artifacts.map((it, i) => (
+                  <ArtifactRow key={`${it.messageId}:${i}`} a={it} onOpen={() => setPreview(it)} />
+                ))}
+              </ul>
+            ) : (
+              <p className="res-empty">{t(EMPTY.artifacts)}</p>
+            ))}
+          {preview && <ArtifactPreview artifact={preview} onClose={() => setPreview(null)} />}
         </>
       )}
     </Sheet>

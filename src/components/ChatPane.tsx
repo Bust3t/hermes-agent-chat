@@ -158,7 +158,7 @@ export function ChatPane({ chat, list, loading, hasMore, loadingOlder, onLoadOld
       </div>
       <div className="topbar-right">
         {chat && hasResources && (
-          <button type="button" className="icon-btn topbar-res" aria-label={t('Chat resources')} title={t('Media, files and links')} onClick={() => setResources(true)}>
+          <button type="button" className="icon-btn topbar-res" aria-label={t('Chat resources')} title={t('Media, files, links and artifacts')} onClick={() => setResources(true)}>
             <FolderOpen size={19} />
           </button>
         )}

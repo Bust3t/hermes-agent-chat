@@ -143,6 +143,8 @@ export function setPublicFiles(token: string) {
 }
 export const isPublicView = () => filesBase !== '/api/uploads'
 export const uploadUrl = (id: string) => `${filesBase}/${id}`
+/** One artifact's code — also the preview frame's src (GET /api/artifacts/:messageId/:n). */
+export const artifactUrl = (messageId: string, n: number) => `/api/artifacts/${encodeURIComponent(messageId)}/${n}`
 
 const previews = new Map<string, Promise<LinkPreview>>()
 /** Link card (cached per page: identical links are asked for once). */

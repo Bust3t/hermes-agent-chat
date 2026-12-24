@@ -7486,3 +7486,62 @@ body.viewer-open {
   color: var(--danger);
   font-size: 12px;
 }
+
+/* ---------- Artifact preview (resources sheet → artifacts tab) ---------- */
+.artifact-sheet {
+  width: min(960px, calc(100% - 32px));
+  max-height: 92%;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.artifact-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.artifact-lang {
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+.artifact-lang.is-html {
+  background: rgba(37, 99, 235, 0.12);
+  color: #2563eb;
+}
+.artifact-lang.is-svg {
+  background: rgba(124, 58, 237, 0.12);
+  color: #7c3aed;
+}
+:root[data-scheme='dark'] .artifact-lang.is-html {
+  color: #93c5fd;
+}
+:root[data-scheme='dark'] .artifact-lang.is-svg {
+  color: #c4b5fd;
+}
+
+.artifact-frame {
+  width: 100%;
+  height: min(64vh, 640px);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: #fff;
+}
+
+.artifact-code {
+  margin: 0;
+  height: min(64vh, 640px);
+  overflow: auto;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--code-bg);
+  font-size: 13px;
+  line-height: 1.5;
+  white-space: pre;
+}

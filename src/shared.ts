@@ -86,12 +86,16 @@ export type MessagesPage = {
 /** Where a resource was found: enough message context to label it and jump to it in the thread. */
 export type ResourceRef = { messageId: string; role: Message['role']; createdAt: number }
 
-/** The media, files and links collected from a whole conversation — what the resources sheet shows,
+/** An html/svg code fence inside a message — previewable in a sandboxed frame (GET /api/artifacts/:messageId/:n). */
+export type ArtifactRef = ResourceRef & { n: number; lang: 'html' | 'svg'; title: string; size: number }
+
+/** The media, files, links and artifacts collected from a whole conversation — what the resources sheet shows,
  *  extracted server-side so the sheet never needs the full history loaded. Newest first in each list. */
 export type ChatResources = {
   media: (ResourceRef & { attachment: Attachment })[]
   files: (ResourceRef & { attachment: Attachment })[]
   links: (ResourceRef & { url: string })[]
+  artifacts: ArtifactRef[]
 }
 
 export type ModelChoice = { provider: string; model: string; effort?: string } | null
