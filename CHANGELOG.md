@@ -3,7 +3,7 @@
 All notable changes to this project. The format follows [Keep a Changelog](https://keepachangelog.com/),
 versions follow [Semantic Versioning](https://semver.org/).
 
-## [0.2.0] — Unreleased
+## [0.2.0] — 2026-12-24
 
 ### Added
 - Desktop conversations, synced: chats started in the Hermes desktop client appear here with their full steps,
