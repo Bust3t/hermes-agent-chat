@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto'
 import { mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
@@ -145,6 +146,11 @@ const MIGRATIONS: (() => void)[] = [
     db.exec(`CREATE TRIGGER IF NOT EXISTS messages_fts_ad AFTER DELETE ON messages BEGIN
       DELETE FROM messages_fts WHERE message_id = old.id;
     END`)
+  },
+  // 7: prompt library — reusable text snippets the person saves and invokes from the
+  // composer's "/" menu. Names are unique so the slash menu stays unambiguous.
+  () => {
+    db.exec(`CREATE TABLE IF NOT EXISTS prompts (id TEXT PRIMARY KEY, name TEXT NOT NULL UNIQUE, text TEXT NOT NULL, created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL)`)
   },
 ]
 
@@ -310,6 +316,34 @@ export function searchMessages(query: string, limit = 50): SearchHit[] {
     snippet: str(r.snippet),
     createdAt: Number(r.created_at),
   }))
+}
+
+export type Prompt = { id: string; name: string; text: string; createdAt: number; updatedAt: number }
+
+/** Prompt library rows, alphabetical by name (case-insensitive) for a stable slash menu. */
+export function listPrompts(): Prompt[] {
+  const rows = db.prepare('SELECT id, name, text, created_at, updated_at FROM prompts ORDER BY name COLLATE NOCASE').all() as Row[]
+  return rows.map((r) => ({ id: str(r.id), name: str(r.name), text: str(r.text), createdAt: Number(r.created_at), updatedAt: Number(r.updated_at) }))
+}
+
+export function createPrompt(name: string, text: string): Prompt {
+  const id = randomUUID()
+  const now = Date.now()
+  db.prepare('INSERT INTO prompts (id, name, text, created_at, updated_at) VALUES (?, ?, ?, ?, ?)').run(id, name, text, now, now)
+  return { id, name, text, createdAt: now, updatedAt: now }
+}
+
+export function updatePrompt(id: string, name: string | undefined, text: string | undefined): Prompt | null {
+  const row = db.prepare('SELECT id, name, text, created_at, updated_at FROM prompts WHERE id = ?').get(id) as Row | undefined
+  if (!row) return null
+  const nextName = name ?? str(row.name)
+  const nextText = text ?? str(row.text)
+  db.prepare('UPDATE prompts SET name = ?, text = ?, updated_at = ? WHERE id = ?').run(nextName, nextText, Date.now(), id)
+  return { id: str(row.id), name: nextName, text: nextText, createdAt: Number(row.created_at), updatedAt: Date.now() }
+}
+
+export function deletePrompt(id: string): boolean {
+  return db.prepare('DELETE FROM prompts WHERE id = ?').run(id).changes > 0
 }
 
 export type SyncMark = { chatId: string; sessionId: string; lastRowId: number; msgCount: number; rebuild: boolean }

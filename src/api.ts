@@ -19,6 +19,7 @@ import type {
   Plugin,
   PluginAuthFlow,
   PluginTest,
+  Prompt,
   SettingsInfo,
   SearchHit,
   ShareInfo,
@@ -68,6 +69,10 @@ export const api = {
   edit: (messageId: string, text: string) => req<{ chat: Chat; messages: Message[] }>('POST', `/api/messages/${messageId}/edit`, { text }),
   branch: (messageId: string) => req<{ chatId: string }>('POST', `/api/messages/${messageId}/branch`),
   commands: () => req<CommandInfo[]>('GET', '/api/commands'),
+  prompts: () => req<{ prompts: Prompt[] }>('GET', '/api/prompts'),
+  createPrompt: (name: string, text: string) => req<{ prompt: Prompt }>('POST', '/api/prompts', { name, text }),
+  updatePrompt: (id: string, body: { name?: string; text?: string }) => req<{ prompt: Prompt }>('PATCH', `/api/prompts/${id}`, body),
+  deletePrompt: (id: string) => req<{ ok: boolean }>('DELETE', `/api/prompts/${id}`),
   control: (chatId: string, command: string) => req<{ output: string }>('POST', `/api/chats/${chatId}/control`, { command }),
   lists: () => req<ChatList[]>('GET', '/api/lists'),
   createList: (name: string) => req<ChatList>('POST', '/api/lists', { name }),
@@ -127,7 +132,7 @@ export const api = {
 
 export { ApiError }
 
-export type CommandInfo = { name: string; description: string; hint?: string; skill?: boolean }
+export type CommandInfo = { name: string; description: string; hint?: string; skill?: boolean; prompt?: boolean; expand?: string }
 
 export type JobInput = { name: string; prompt: string; schedule: string; deliver: string; repeat?: number | null }
 

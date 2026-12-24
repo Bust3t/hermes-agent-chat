@@ -19,6 +19,7 @@ export function CommandPalette({
   onNewChat,
   onOpenSettings,
   onOpenSearch,
+  onManagePrompts,
   onChat,
   onMessage,
 }: {
@@ -27,6 +28,7 @@ export function CommandPalette({
   onNewChat: () => void
   onOpenSettings: () => void
   onOpenSearch: () => void
+  onManagePrompts: () => void
   onChat: (id: string) => void
   onMessage: (chatId: string, messageId: string) => void
 }) {
@@ -63,6 +65,7 @@ export function CommandPalette({
       { key: 'a-new', label: t('New chat'), run: onNewChat },
       { key: 'a-settings', label: t('Settings'), run: onOpenSettings },
       { key: 'a-search', label: t('Search messages'), run: onOpenSearch },
+      { key: 'a-prompts', label: t('Manage prompts'), run: onManagePrompts },
     ].filter((a) => !query || a.label.toLowerCase().includes(query))
     const chatItems: Item[] = chats
       .filter((c) => !query || (c.title || t('Untitled chat')).toLowerCase().includes(query))

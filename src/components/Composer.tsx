@@ -1,4 +1,4 @@
-import { ArrowUp, Check, ChevronDown, FileText, Hand, ListChecks, Loader2, MessageCircleQuestion, MessageSquarePlus, Mic, Paperclip, Sparkles, Square, SquareSlash, X, Zap, type LucideIcon } from 'lucide-react'
+import { ArrowUp, BookMarked, Check, ChevronDown, FileText, Hand, ListChecks, Loader2, MessageCircleQuestion, MessageSquarePlus, Mic, Paperclip, Plus, Sparkles, Square, SquareSlash, X, Zap, type LucideIcon } from 'lucide-react'
 import { useEffect, useImperativeHandle, useMemo, useRef, useState, type ReactNode, type Ref } from 'react'
 import { type CommandInfo, api, uploadUrl } from '../api.ts'
 import { useAutosize } from '../hooks/useAutosize.ts'
@@ -26,6 +26,8 @@ type Props = {
   draftKey: string
   /** Hermes commands for the "/" menu (only in chats on the native protocol). */
   commands?: CommandInfo[] | null
+  /** Opens the prompt library sheet from the "/" menu footer. */
+  onManagePrompts?: () => void
   /** Chat mode (like in Claude Code); without it there is no switcher (old chats). */
   mode?: ChatMode
   onMode?: (m: ChatMode) => void
@@ -97,7 +99,7 @@ const quoteBlock = (quote: string) =>
 /** Prepare text in the chat input field (e.g. "Discuss with Hermes" from the knowledge base). */
 export const setDraft = (key: string, text: string) => drafts.set(key, text)
 
-export function Composer({ ref, running, answering, onSend, onStop, onSteer, onBtw, onError, draftKey, commands, mode, onMode, modelSlot }: Props) {
+export function Composer({ ref, running, answering, onSend, onStop, onSteer, onBtw, onError, draftKey, commands, onManagePrompts, mode, onMode, modelSlot }: Props) {
   const [text, setText] = useState(() => drafts.get(draftKey) ?? '')
   const [quote, setQuoteState] = useState(() => quotes.get(draftKey) ?? '')
   const setQuote = (key: string, q: string) => {
@@ -209,7 +211,8 @@ export function Composer({ ref, running, answering, onSend, onStop, onSteer, onB
   }, [menuIndex])
 
   const pick = (c: CommandInfo) => {
-    const next = `/${c.name}${c.hint || c.skill ? ' ' : ''}`
+    // Saved prompts expand to their full text; gateway commands and skills insert "/name ".
+    const next = c.expand != null ? c.expand : `/${c.name}${c.hint || c.skill ? ' ' : ''}`
     setText(next)
     drafts.set(draftKey, next)
     setMenuClosed(true)
@@ -244,10 +247,12 @@ export function Composer({ ref, running, answering, onSend, onStop, onSteer, onB
         <div className="slash-menu" ref={listRef} role="listbox">
           {matches.map((c, i) => {
             const firstSkill = c.skill && !matches[i - 1]?.skill
+            const firstPrompt = c.prompt && !matches[i - 1]?.prompt
             return (
               <div key={c.name}>
-                {i === 0 && !c.skill && <div className="slash-group">{t('Commands')}</div>}
+                {i === 0 && !c.skill && !c.prompt && <div className="slash-group">{t('Commands')}</div>}
                 {firstSkill && <div className="slash-group">{t('Skills')}</div>}
+                {firstPrompt && <div className="slash-group">{t('My prompts')}</div>}
                 <button
                   type="button"
                   role="option"
@@ -257,7 +262,7 @@ export function Composer({ ref, running, answering, onSend, onStop, onSteer, onB
                   onMouseDown={(e) => e.preventDefault()}
                   onClick={() => pick(c)}
                 >
-                  <span className="slash-icon">{c.skill ? <Sparkles size={15} /> : <SquareSlash size={15} />}</span>
+                  <span className="slash-icon">{c.prompt ? <BookMarked size={15} /> : c.skill ? <Sparkles size={15} /> : <SquareSlash size={15} />}</span>
                   <span className="slash-text">
                     <span className="slash-name">
                       /{c.name}
@@ -269,6 +274,20 @@ export function Composer({ ref, running, answering, onSend, onStop, onSteer, onB
               </div>
             )
           })}
+          {onManagePrompts && (
+            <button
+              type="button"
+              className="slash-item"
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={() => onManagePrompts()}
+            >
+              <span className="slash-icon"><Plus size={15} /></span>
+              <span className="slash-text">
+                <span className="slash-name">{t('Manage prompts…')}</span>
+                <span className="slash-desc">{t('Save, edit or delete your saved prompts')}</span>
+              </span>
+            </button>
+          )}
         </div>
       )}
       <div className="composer">

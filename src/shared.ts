@@ -137,6 +137,9 @@ export type ChatJob = { id: string; name: string; enabled: boolean; schedule: st
 /** A list of chats (like projects in ChatGPT). */
 export type ChatList = { id: string; name: string; color: string; position: number }
 
+/** A saved prompt snippet, invokable from the composer's "/" menu. */
+export type Prompt = { id: string; name: string; text: string; createdAt: number; updatedAt: number }
+
 export type ModelOptions = {
   current: { provider: string; model: string }
   /** The default effort in the Hermes settings (agent.reasoning_effort). */

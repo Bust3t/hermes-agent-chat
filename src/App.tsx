@@ -3,6 +3,7 @@ import { type CommandInfo, api } from './api.ts'
 import { emit, on } from './bus.ts'
 import { SearchSheet } from './components/SearchSheet.tsx'
 import { CommandPalette } from './components/CommandPalette.tsx'
+import { PromptsSheet } from './components/PromptsSheet.tsx'
 import { ChatPane } from './components/ChatPane.tsx'
 import { Composer, type ComposerHandle, setDraft } from './components/Composer.tsx'
 import { FileViewerHost } from './components/FileViewer.tsx'
@@ -25,7 +26,7 @@ import { holdKeyboard } from './keyboard.ts'
 import { kb, obsidianUriToPath } from './kb.ts'
 import { reportPresence } from './push.ts'
 import { chatUrl, jobsUrl, kbUrl, navigateTo, pluginsUrl, useRoute } from './router.ts'
-import type { Attachment, ChatMode, ChatPrefs, ModelChoice, ModelOptions, Part } from './shared.ts'
+import type { Attachment, ChatMode, ChatPrefs, ModelChoice, ModelOptions, Part, Prompt } from './shared.ts'
 
 const ACTIVE = new Set(['queued', 'running', 'stopping'])
 const NARROW = '(max-width: 768px)'
@@ -101,6 +102,21 @@ export default function App() {
   const [settingsOpen, setSettingsOpen] = useState(false)
   const [searchOpen, setSearchOpen] = useState(false)
   const [paletteOpen, setPaletteOpen] = useState(false)
+  const [prompts, setPrompts] = useState<Prompt[]>([])
+  const [promptsOpen, setPromptsOpen] = useState(false)
+  // Saved prompts join the gateway commands in the composer's "/" menu; picking one expands to its text.
+  const allCommands =
+    commands == null
+      ? null
+      : [
+          ...commands,
+          ...prompts.map((p) => ({
+            name: p.name,
+            description: (p.text.split('\n')[0] ?? '').slice(0, 90),
+            prompt: true,
+            expand: p.text,
+          })),
+        ]
   // Ctrl/Cmd+K toggles the command palette from anywhere.
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
@@ -148,6 +164,7 @@ export default function App() {
     if (auth !== 'in') return
     api.models().then(setModels).catch(() => {})
     api.commands().then(setCommands).catch(() => {})
+    api.prompts().then((r) => setPrompts(r.prompts)).catch(() => {})
     api
       .settings()
       .then((i) => {
@@ -367,7 +384,8 @@ export default function App() {
       onSteer={steer}
       onBtw={btw}
       onError={flash}
-      commands={commands}
+      commands={allCommands}
+      onManagePrompts={() => setPromptsOpen(true)}
       modelSlot={<ModelPicker value={current ? current.model : newModel} options={models} onChange={setModel} narrow={narrow} />}
       mode={current?.mode ?? newMode}
       onMode={setMode}
@@ -502,10 +520,17 @@ export default function App() {
         )}
         {dragging && <div className="drop-overlay">{t('Drag files here to add them to a message')}</div>}
         {error && <div className="toast">{error}</div>}
+        {promptsOpen && (
+          <PromptsSheet
+            onClose={() => setPromptsOpen(false)}
+            onChanged={() => api.prompts().then((r) => setPrompts(r.prompts)).catch(() => {})}
+          />
+        )}
         {paletteOpen && (
           <CommandPalette
             chats={chats}
             onClose={() => setPaletteOpen(false)}
+            onManagePrompts={() => setPromptsOpen(true)}
             onNewChat={() => {
               setPaletteOpen(false)
               newChat()

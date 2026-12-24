@@ -7364,3 +7364,59 @@ body.viewer-open {
   font-size: 12px;
   text-align: center;
 }
+
+/* Prompt library sheet (fork, 2026-12-24). */
+.prompt-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.prompt-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+.prompt-row.is-editing {
+  border-color: var(--primary);
+}
+.prompt-row-icon {
+  color: var(--text-3);
+  flex: none;
+}
+.prompt-row-main {
+  flex: 1;
+  min-width: 0;
+}
+.prompt-row-name {
+  font-size: 13px;
+  font-weight: 600;
+}
+.prompt-row-preview {
+  font-size: 12px;
+  color: var(--text-3);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.prompt-form {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 12px;
+}
+.prompt-form-actions {
+  display: flex;
+  gap: 8px;
+}
+.prompt-empty {
+  color: var(--text-3);
+  font-size: 13px;
+  margin: 0 0 10px;
+}
+.prompt-error {
+  color: var(--danger);
+  font-size: 12px;
+}
