@@ -2,6 +2,7 @@ import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } fro
 import { type CommandInfo, api } from './api.ts'
 import { emit, on } from './bus.ts'
 import { SearchSheet } from './components/SearchSheet.tsx'
+import { CommandPalette } from './components/CommandPalette.tsx'
 import { ChatPane } from './components/ChatPane.tsx'
 import { Composer, type ComposerHandle, setDraft } from './components/Composer.tsx'
 import { FileViewerHost } from './components/FileViewer.tsx'
@@ -99,6 +100,18 @@ export default function App() {
   const [jobSheet, setJobSheet] = useState<string | null>(null)
   const [settingsOpen, setSettingsOpen] = useState(false)
   const [searchOpen, setSearchOpen] = useState(false)
+  const [paletteOpen, setPaletteOpen] = useState(false)
+  // Ctrl/Cmd+K toggles the command palette from anywhere.
+  useEffect(() => {
+    const key = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault()
+        setPaletteOpen((v) => !v)
+      }
+    }
+    window.addEventListener('keydown', key)
+    return () => window.removeEventListener('keydown', key)
+  }, [])
   const closeNotif = useCallback(() => setNotif(false), [])
   const closeSecurity = useCallback(() => setSecurity(false), [])
   const closeSharing = useCallback(() => setSharing(false), [])
@@ -489,6 +502,35 @@ export default function App() {
         )}
         {dragging && <div className="drop-overlay">{t('Drag files here to add them to a message')}</div>}
         {error && <div className="toast">{error}</div>}
+        {paletteOpen && (
+          <CommandPalette
+            chats={chats}
+            onClose={() => setPaletteOpen(false)}
+            onNewChat={() => {
+              setPaletteOpen(false)
+              newChat()
+            }}
+            onOpenSettings={() => {
+              setPaletteOpen(false)
+              setSettingsOpen(true)
+            }}
+            onOpenSearch={() => {
+              setPaletteOpen(false)
+              setSearchOpen(true)
+            }}
+            onChat={(id) => {
+              setPaletteOpen(false)
+              navigate(id)
+            }}
+            onMessage={(chatId, messageId) => {
+              setPaletteOpen(false)
+              if (isNarrow()) setSidebar(false)
+              navigate(chatId)
+              // ChatPane subscribes to reveal on mount; give it a beat before pointing at the message.
+              setTimeout(() => emit('reveal', { id: messageId }), 250)
+            }}
+          />
+        )}
         {searchOpen && (
           <SearchSheet
             onClose={() => setSearchOpen(false)}

@@ -11,7 +11,7 @@ import { Sheet } from './ui/Sheet.tsx'
 const when = (at: number) => dateTimeFmt({ day: 'numeric', month: 'short', year: 'numeric' }).format(at)
 
 /** The server wraps matched terms in « »: turn them into <mark> so the match stands out. */
-function Snippet({ text }: { text: string }) {
+export function Snippet({ text }: { text: string }) {
   const chunks = text.split('«')
   return (
     <span className="search-snip">
