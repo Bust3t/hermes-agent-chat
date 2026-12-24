@@ -20,6 +20,7 @@ import type {
   PluginAuthFlow,
   PluginTest,
   SettingsInfo,
+  SearchHit,
   ShareInfo,
   ShareListItem,
   SharedChat,
@@ -38,6 +39,7 @@ export const api = {
   logout: () => req('POST', '/api/logout'),
   chats: () => req<Chat[]>('GET', '/api/chats'),
   chat: (id: string) => req<MessagesPage & { chat: Chat }>('GET', `/api/chats/${id}`),
+  search: (q: string) => req<{ results: SearchHit[] }>('GET', `/api/search?q=${encodeURIComponent(q)}`),
   patchChat: (id: string, patch: { title?: string; pinned?: boolean; model?: ModelChoice; mode?: ChatMode; listId?: string | null; muted?: boolean }) =>
     req<Chat>('PATCH', `/api/chats/${id}`, patch),
   deleteChat: (id: string) => req('DELETE', `/api/chats/${id}`),

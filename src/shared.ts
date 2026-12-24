@@ -375,3 +375,6 @@ export type Skill = {
   trust: 'builtin' | 'trusted' | 'community' | null
   usage: number
 }
+
+/** One full-text search hit (GET /api/search). */
+export type SearchHit = { chatId: string; chatTitle: string; messageId: string; role: string; snippet: string; createdAt: number }

@@ -10,6 +10,7 @@ import {
   FolderMinus,
   FolderPlus,
   MoreHorizontal,
+  MessagesSquare,
   PanelLeftClose,
   Pencil,
   Pin,
@@ -45,6 +46,8 @@ type Props = {
   onNewInList: (listId: string) => void
   onClose: () => void
   onSettings: () => void
+  /** Open the full-text search sheet over every chat. */
+  onSearchMessages: () => void
   /** None — the knowledge base is not configured, no menu item. */
   onKb?: () => void
   kbActive: boolean
@@ -478,6 +481,9 @@ export function Sidebar(p: Props) {
       {p.narrow ? (
         <div className="m-head">
           <span className="m-title">Hermes</span>
+          <button type="button" className="m-round" aria-label={t('Search messages')} onClick={p.onSearchMessages}>
+            <MessagesSquare size={22} />
+          </button>
           <button type="button" className="m-round" aria-label={t('Search chats')} onClick={toggleSearch}>
             {searching ? <X size={22} /> : <Search size={22} />}
           </button>
@@ -489,6 +495,9 @@ export function Sidebar(p: Props) {
               <PanelLeftClose size={20} />
             </button>
             <div className="sidebar-top-right">
+              <button type="button" className="icon-btn" title={t('Search messages')} aria-label={t('Search messages')} onClick={p.onSearchMessages}>
+                <MessagesSquare size={19} />
+              </button>
               <button type="button" className="icon-btn" title={t('Search chats')} aria-label={t('Search chats')} onClick={toggleSearch}>
                 <Search size={19} />
               </button>

@@ -19,6 +19,7 @@ import { hookRoutes } from './routes/hooks.ts'
 import { jobRoutes } from './routes/jobs.ts'
 import { extensionRoutes, pluginReturnRoute, pluginRoutes, skillRoutes } from './routes/plugins.ts'
 import { kbRoutes } from './routes/kb.ts'
+import { searchRoutes } from './routes/search.ts'
 import { pushRoutes } from './routes/push.ts'
 import { settingsRoutes } from './routes/settings.ts'
 import { publicShareRoutes, sharePageMeta, shareRoutes } from './routes/share.ts'
@@ -41,7 +42,7 @@ const ping: Routes = ({ res, path }) => {
 /** Without login: sign-in, public links, the Hermes hook. */
 const PUBLIC: Routes[] = [loginRoutes, ping, publicShareRoutes, hookRoutes, pluginReturnRoute]
 /** Requires login. */
-const PRIVATE: Routes[] = [accountRoutes, eventsRoute, pushRoutes, settingsRoutes, shareRoutes, chatRoutes, kbRoutes, fileRoutes, jobRoutes, pluginRoutes, extensionRoutes, skillRoutes]
+const PRIVATE: Routes[] = [accountRoutes, eventsRoute, pushRoutes, settingsRoutes, shareRoutes, chatRoutes, kbRoutes, searchRoutes, fileRoutes, jobRoutes, pluginRoutes, extensionRoutes, skillRoutes]
 
 async function api(c: Ctx) {
   if (c.method !== 'GET' && c.method !== 'HEAD' && c.method !== 'OPTIONS' && !sameOrigin(c.req)) {

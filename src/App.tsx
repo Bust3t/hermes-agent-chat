@@ -1,6 +1,7 @@
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { type CommandInfo, api } from './api.ts'
-import { on } from './bus.ts'
+import { emit, on } from './bus.ts'
+import { SearchSheet } from './components/SearchSheet.tsx'
 import { ChatPane } from './components/ChatPane.tsx'
 import { Composer, type ComposerHandle, setDraft } from './components/Composer.tsx'
 import { FileViewerHost } from './components/FileViewer.tsx'
@@ -97,6 +98,7 @@ export default function App() {
   const [sharing, setSharing] = useState(false)
   const [jobSheet, setJobSheet] = useState<string | null>(null)
   const [settingsOpen, setSettingsOpen] = useState(false)
+  const [searchOpen, setSearchOpen] = useState(false)
   const closeNotif = useCallback(() => setNotif(false), [])
   const closeSecurity = useCallback(() => setSecurity(false), [])
   const closeSharing = useCallback(() => setSharing(false), [])
@@ -398,6 +400,7 @@ export default function App() {
               navigate(id)
             }}
             onNew={() => newChat()}
+            onSearchMessages={() => setSearchOpen(true)}
             onKb={kbEnabled ? () => goKb({ kind: 'home' }) : undefined}
             kbActive={route.kind === 'kb'}
             onPlugins={() => navigateTo(pluginsUrl())}
@@ -486,6 +489,18 @@ export default function App() {
         )}
         {dragging && <div className="drop-overlay">{t('Drag files here to add them to a message')}</div>}
         {error && <div className="toast">{error}</div>}
+        {searchOpen && (
+          <SearchSheet
+            onClose={() => setSearchOpen(false)}
+            onPick={(chatId, messageId) => {
+              setSearchOpen(false)
+              if (isNarrow()) setSidebar(false)
+              navigate(chatId)
+              // ChatPane subscribes to reveal on mount; give it a beat before pointing at the message.
+              setTimeout(() => emit('reveal', { id: messageId }), 250)
+            }}
+          />
+        )}
         {settingsOpen && (
           <Settings
             narrow={narrow}

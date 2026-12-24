@@ -128,6 +128,24 @@ const MIGRATIONS: (() => void)[] = [
   // made from session.history (current window only) may be truncated — a one-time
   // rebuild of all marks. Chats with their own web-chat turns are not rebuilt (hasOwnTurns) — only topped up.
   () => db.prepare('UPDATE sync_marks SET rebuild = 1, updated_at = ?').run(Date.now()),
+  // 6: full-text search over message text. A standalone FTS5 table kept in step by triggers on
+  // messages (insert / text-update / delete — cascade included), so no write site can forget it.
+  () => {
+    db.exec(`CREATE VIRTUAL TABLE IF NOT EXISTS messages_fts USING fts5(
+      message_id UNINDEXED, chat_id UNINDEXED, role UNINDEXED, text,
+      tokenize = 'porter unicode61')`)
+    db.exec(`INSERT INTO messages_fts (message_id, chat_id, role, text) SELECT id, chat_id, role, text FROM messages`)
+    db.exec(`CREATE TRIGGER IF NOT EXISTS messages_fts_ai AFTER INSERT ON messages WHEN trim(new.text) <> '' BEGIN
+      INSERT INTO messages_fts (message_id, chat_id, role, text) VALUES (new.id, new.chat_id, new.role, new.text);
+    END`)
+    db.exec(`CREATE TRIGGER IF NOT EXISTS messages_fts_au AFTER UPDATE OF text ON messages BEGIN
+      DELETE FROM messages_fts WHERE message_id = old.id;
+      INSERT INTO messages_fts (message_id, chat_id, role, text) VALUES (new.id, new.chat_id, new.role, new.text);
+    END`)
+    db.exec(`CREATE TRIGGER IF NOT EXISTS messages_fts_ad AFTER DELETE ON messages BEGIN
+      DELETE FROM messages_fts WHERE message_id = old.id;
+    END`)
+  },
 ]
 
 function migrate() {
@@ -247,6 +265,51 @@ export function getChatBySession(sessionId: string): ChatRow | null {
 
 export function deleteMessagesFrom(chatId: string, createdAt: number) {
   db.prepare('DELETE FROM messages WHERE chat_id = ? AND created_at >= ?').run(chatId, createdAt)
+}
+
+export type SearchHit = {
+  chatId: string
+  chatTitle: string
+  messageId: string
+  role: string
+  /** Match window with « » markers around the matched terms. */
+  snippet: string
+  createdAt: number
+}
+
+/**
+ * Full-text search over message text (FTS5, indexed by db triggers). The query is split into
+ * terms and each term quoted, so nothing in user input can break FTS syntax; porter stemming
+ * makes "run" match "running".
+ */
+export function searchMessages(query: string, limit = 50): SearchHit[] {
+  const terms = query
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 8)
+    .map((t) => `"${t.replaceAll('"', ' ')}"`)
+    .join(' ')
+  if (!terms) return []
+  const rows = db
+    .prepare(
+      `SELECT f.chat_id, c.title, f.message_id, f.role,
+              snippet(messages_fts, 3, '«', '»', '…', 14) AS snippet, m.created_at
+       FROM messages_fts f
+       JOIN messages m ON m.id = f.message_id
+       JOIN chats c ON c.id = f.chat_id
+       WHERE messages_fts MATCH ?
+       ORDER BY rank
+       LIMIT ?`,
+    )
+    .all(terms, Math.min(200, Math.max(1, limit)))
+  return rows.map((r) => ({
+    chatId: str(r.chat_id),
+    chatTitle: str(r.title),
+    messageId: str(r.message_id),
+    role: str(r.role),
+    snippet: str(r.snippet),
+    createdAt: Number(r.created_at),
+  }))
 }
 
 export type SyncMark = { chatId: string; sessionId: string; lastRowId: number; msgCount: number; rebuild: boolean }

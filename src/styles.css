@@ -7250,3 +7250,96 @@ body.viewer-open {
 .msg-actions .icon-btn.is-speaking {
   color: var(--unread);
 }
+
+/* Full-text search sheet (SearchSheet). */
+.search-box {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 4px 0 10px;
+  padding: 9px 12px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  color: var(--text-3);
+}
+
+.search-box input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  background: none;
+  color: var(--text);
+  font: inherit;
+}
+
+.search-results {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 55vh;
+  overflow-y: auto;
+}
+
+.search-hint {
+  margin: 6px 2px;
+  color: var(--text-3);
+  font-size: 13px;
+}
+
+.search-row {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 9px 11px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: none;
+  text-align: left;
+  cursor: pointer;
+  color: var(--text);
+}
+
+.search-row:hover {
+  background: var(--hover);
+}
+
+.search-row-top {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.search-row-title {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 600;
+  font-size: 13.5px;
+}
+
+.search-row-when {
+  flex: none;
+  color: var(--text-3);
+  font-size: 12px;
+}
+
+.search-row-who {
+  color: var(--text-3);
+  font-size: 12px;
+}
+
+.search-snip {
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--text-2);
+}
+
+.search-snip mark {
+  background: rgba(255, 214, 0, 0.35);
+  color: inherit;
+  border-radius: 3px;
+  padding: 0 2px;
+}
