@@ -18,6 +18,7 @@ import {
   Pin,
   PinOff,
   Plus,
+  Download,
   Search,
   Settings,
   SquarePen,
@@ -26,6 +27,7 @@ import {
 } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent as ReactMouseEvent, type ReactNode, type RefObject } from 'react'
 import { createPortal } from 'react-dom'
+import { downloadChatExport } from '../api.ts'
 import { dateTimeFmt, t } from '../i18n/index.ts'
 import type { Chat, ChatList } from '../shared.ts'
 
@@ -236,6 +238,14 @@ function ChatItem({ chat, active, narrow, lists, indent, onSelect, onRename, onP
       },
       { label: chat.pinned ? t('Unpin') : t('Pin'), icon: chat.pinned ? <PinOff size={sz} /> : <Pin size={sz} />, run: run(onPin) },
       { label: chat.archived ? t('Unarchive') : t('Archive'), icon: chat.archived ? <ArchiveRestore size={sz} /> : <Archive size={sz} />, run: run(onArchive) },
+      {
+        label: t('Export'),
+        icon: <Download size={sz} />,
+        run: run(() => {
+          // Failure (server down) lands in the console; the menu has no flash channel of its own.
+          downloadChatExport(chat).catch((e) => console.error('chat export failed', e))
+        }),
+      },
     ]
     if (lists.length) actions.push({ label: inList ? t('In the "{name}" list', { name: inList.name }) : t('Add to list'), icon: <FolderPlus size={sz} />, run: () => setMenu('lists') })
     actions.push({ label: t('Delete'), icon: <Trash2 size={sz} />, danger: true, run: () => setMenu('confirm') })

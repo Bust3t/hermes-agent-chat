@@ -1,5 +1,6 @@
 // Chats, lists and messages: sending, steering the Hermes run, retry, edit, branches.
 import { extractArtifacts } from '../../src/artifacts.ts'
+import { chatMarkdown, exportSlug } from '../export.ts'
 import { answerUrls, findUrls } from '../../src/links.ts'
 import type { Attachment, ChatMode, ChatResources, MessagesPage, ModelChoice } from '../../src/shared.ts'
 import {
@@ -216,6 +217,23 @@ export async function chatRoutes({ req, res, url, path, method }: Ctx): Promise<
     emit({ type: 'lists', lists: listLists() })
     for (const c of listChats()) emitChat(c.id)
     return send(res, 200, { ok: true })
+  }
+
+  const ex = path.match(/^\/api\/chats\/([\w-]+)\/export$/)
+  if (ex && method === 'GET') {
+    const chat = getChat(ex[1])
+    if (!chat) throw new HttpError(404, 'Chat not found')
+    const md = chatMarkdown(
+      chat,
+      listMessages(chat.id).map((x) => ({ role: x.role, text: x.text, model: x.model, createdAt: Number(x.createdAt), attachments: x.attachments })),
+    )
+    const name = `${exportSlug(chat.title)}.md`
+    res.writeHead(200, {
+      'content-type': 'text/markdown; charset=utf-8',
+      'content-disposition': `attachment; filename="${name}"; filename*=UTF-8''${encodeURIComponent(chat.title)}.md`,
+    })
+    res.end(md)
+    return true
   }
 
   let m = path.match(/^\/api\/chats\/([\w-]+)$/)

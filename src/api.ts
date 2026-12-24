@@ -156,3 +156,28 @@ export function unfurl(url: string): Promise<LinkPreview> {
   }
   return p
 }
+
+/** Download the whole conversation as a Markdown file. The server assembles the full history
+ *  (the browser only holds the loaded pages); the filename comes from the server's header. */
+export async function downloadChatExport(chat: { id: string; title: string }): Promise<void> {
+  const res = await fetch(`/api/chats/${encodeURIComponent(chat.id)}/export`)
+  if (!res.ok) throw new Error(`Export failed: ${res.status}`)
+  const blob = await res.blob()
+  const url = URL.createObjectURL(blob)
+  const a = document.createElement('a')
+  a.href = url
+  a.download = exportFilename(res.headers.get('content-disposition')) ?? `${chat.title}.md`
+  document.body.append(a)
+  a.click()
+  a.remove()
+  URL.revokeObjectURL(url)
+}
+
+/** Prefer the UTF-8 filename* of a Content-Disposition header, then the ASCII filename. */
+function exportFilename(disposition: string | null): string | null {
+  if (!disposition) return null
+  const utf8 = /filename\*=UTF-8''([^;]+)/i.exec(disposition)
+  if (utf8) return decodeURIComponent(utf8[1])
+  const ascii = /filename="([^"]+)"/.exec(disposition)
+  return ascii ? ascii[1] : null
+}

@@ -38,6 +38,7 @@ export const uk: Record<string, string> = {
   'Temporary': 'Тимчасовий',
   'Temporary chat: this conversation is not kept in history': 'Тимчасовий чат: ця розмова не зберігається в історії',
   'Artifacts': 'Артефакти',
+  'Export': 'Експорт',
   'No artifacts in this chat yet': 'У цьому чаті ще немає артефактів',
   'Preview': 'Попередній перегляд',
   'Show more': 'Показати більше',
