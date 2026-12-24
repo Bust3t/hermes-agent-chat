@@ -1,6 +1,7 @@
 import { ArrowUp, BookMarked, Check, ChevronDown, FileText, Ghost, Hand, ListChecks, Loader2, MessageCircleQuestion, MessageSquarePlus, Mic, Paperclip, Plus, Sparkles, Square, SquareSlash, X, Zap, type LucideIcon } from 'lucide-react'
 import { useEffect, useImperativeHandle, useMemo, useRef, useState, type ReactNode, type Ref } from 'react'
 import { type CommandInfo, api, uploadUrl } from '../api.ts'
+import { draftStore as drafts, quoteStore as quotes } from '../drafts.ts'
 import { useAutosize } from '../hooks/useAutosize.ts'
 import { canRecord, useRecorder } from '../hooks/useRecorder.ts'
 import { t } from '../i18n/index.ts'
@@ -89,9 +90,9 @@ function ModePicker({ mode, onMode }: { mode: ChatMode; onMode: (m: ChatMode) =>
   )
 }
 
-const drafts = new Map<string, string>()
-/** A quote from the answer above the field, separate from the text: it goes into the message as "> …" lines before it. */
-const quotes = new Map<string, string>()
+// Drafts and quotes live in src/drafts.ts: the same key/value shape as the old in-memory Maps,
+// mirrored into localStorage so a reload does not eat a half-written message.
+// The quote stays separate from the text: it goes into the message as "> …" lines before it.
 
 const quoteBlock = (quote: string) =>
   quote

@@ -1,6 +1,7 @@
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { type CommandInfo, api } from './api.ts'
 import { emit, on } from './bus.ts'
+import { draftStore } from './drafts.ts'
 import { SearchSheet } from './components/SearchSheet.tsx'
 import { CommandPalette } from './components/CommandPalette.tsx'
 import { PromptsSheet } from './components/PromptsSheet.tsx'
@@ -66,6 +67,15 @@ export default function App() {
     onError: flash,
   })
   const { chats, lists, messages, pages, applyChat, loadChat, loadOlder } = store
+
+  // Composer drafts are keyed by chat id: sweep entries whose chat no longer exists
+  // (deleted, temporary ones included). 'new' stays — that is the not-yet-created chat's draft.
+  // Wait for the list: on a cold start chats is [] for a moment, and sweeping then would
+  // delete the draft of the chat that is about to open.
+  useEffect(() => {
+    if (chats.length === 0) return
+    draftStore.sweep(new Set([...chats.map((c) => c.id), 'new']))
+  }, [chats])
 
   /** The list in which the next new chat will be created. */
   const [newListId, setNewListId] = useState<string | null>(null)
