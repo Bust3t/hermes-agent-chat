@@ -11,6 +11,7 @@ import { AnswerLinks, LinkPreviews, LinkText } from './Links.tsx'
 import { CopyButton, Markdown } from './Markdown.tsx'
 import { Activity } from './message/Activity.tsx'
 import { Attachments } from './message/Attachments.tsx'
+import { LongText } from './message/Collapse.tsx'
 import { SpeakButton } from './message/Speak.tsx'
 import { DeliveredBadge, JobChips } from './message/JobChips.tsx'
 import { ApprovalCard, ClarifyCard } from './message/Prompts.tsx'
@@ -133,7 +134,7 @@ function UserMessage({ m }: { m: Message }) {
           ) : (
             <>
               {quote && <div className="bubble-quote">{quote}</div>}
-              {shown && <LinkText text={shown} />}
+              {shown && <LongText text={shown} render={(tx) => <LinkText text={tx} />} />}
             </>
           )}
         </div>
@@ -258,7 +259,7 @@ function AssistantMessage({ m }: { m: Message }) {
       ))}
       {answer && (
         <div className={active ? 'answer is-streaming' : 'answer'}>
-          <Markdown text={shownAnswer} />
+          <LongText text={shownAnswer} disabled={active} render={(tx) => <Markdown text={tx} />} />
         </div>
       )}
       {!active && <JobChips parts={m.parts} />}

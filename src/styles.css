@@ -714,6 +714,51 @@ a {
   margin-left: 6px;
 }
 
+/* Long answers and pasted logs: collapsed with a fade + toggle (message/Collapse.tsx). */
+.collapse-wrap {
+  --fade: var(--bg);
+  position: relative;
+}
+.msg-user .collapse-wrap {
+  --fade: var(--bubble);
+}
+.collapse-wrap.is-collapsed .collapse-body {
+  max-height: 22em;
+  overflow: hidden;
+}
+.collapse-wrap.is-collapsed::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 2.4em;
+  height: 5em;
+  background: linear-gradient(to bottom, transparent, var(--fade));
+  pointer-events: none;
+}
+.collapse-toggle {
+  display: block;
+  margin: 6px auto 0;
+  padding: 3px 14px;
+  border: 1px solid var(--border-strong);
+  border-radius: 999px;
+  background: var(--menu);
+  color: var(--text-2);
+  font-size: 12px;
+  cursor: pointer;
+}
+.collapse-toggle:hover {
+  color: var(--text);
+  background: var(--hover);
+}
+.collapse-wrap.is-collapsed .collapse-toggle {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: 0;
+  margin: 0;
+}
+
 .msg-attachments {
   display: flex;
   flex-wrap: wrap;

@@ -35,6 +35,8 @@ export const uk: Record<string, string> = {
   'Pin': 'Закріпити',
   'Archive': 'Архів',
   'Unarchive': 'Розархівувати',
+  'Show more': 'Показати більше',
+  'Show less': 'Згорнути',
   'In the "{name}" list': 'У списку «{name}»',
   'Add to list': 'Додати до списку',
   'Delete': 'Видалити',
