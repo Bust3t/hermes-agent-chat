@@ -16,11 +16,20 @@ and get push notifications on your phone. One user, your own machine, no cloud.
 ## Features
 
 - **Live agent work.** Streaming answers plus every step Hermes takes: searches, file edits, terminal commands,
-  sub-agents, with durations. When the answer is ready, the steps fold into «Worked 1 min · 5 steps».
+  sub-agents, with durations. When the answer is ready, the steps fold into «Worked 1 min · 5 steps». Long answers
+  and pasted logs collapse with a Show more/less toggle, and long transcripts load page by page as you scroll.
 - **Permission and clarification requests** arrive as cards with buttons. Per-chat mode: ask every time,
   allow everything, or plan only.
 - **Steer, stop, retry, edit, branch.** Add to a running task, rewind and resend an earlier message,
   or fork the conversation from any answer.
+- **Desktop conversations, synced.** Chats started in the Hermes desktop client show up here with their full
+  steps, and new turns arrive as they happen.
+- **Full-text search and a command palette.** Search every message with jump-to-result; Ctrl/Cmd+K jumps to
+  chats and actions.
+- **Prompt library.** Save prompts once; they expand from the slash menu, and composer drafts survive a reload.
+- **Archive and temporary chats.** Completed chats fold into a collapsible Archive section; a temporary chat is
+  a throwaway conversation that is never kept in history.
+- **Artifacts.** HTML and SVG code fences inside answers preview in a sandboxed frame, with code view and download.
 - **Slash commands and skills** (`/goal`, `/plan`, `/loop`, your skills) with a goal bar for long-running goals.
 - **Scheduled tasks.** Each task can write into its own chat; a bar under the title shows when it runs next,
   and a sheet lets you change the time, pause it or mute its notifications — or just ask Hermes in the chat.
@@ -34,7 +43,8 @@ and get push notifications on your phone. One user, your own machine, no cloud.
   the official Hermes catalog and search across other skill sources.
 - **Files both ways.** Attach images and documents; files Hermes sends (`MEDIA:/path`) arrive as players,
   previews and download cards. Huge files are never copied — you get a temporary download link.
-- **Link previews, YouTube embeds, read-only share links**, export to Markdown, chat lists (like projects).
+- **Link previews, YouTube embeds, read-only share links**, export any chat to Markdown (the full history,
+  however long), chat lists (like projects).
 - **Installable PWA with web push** (iPhone included) for replies, permission requests and task results.
 - **Passkeys** (Face ID, Touch ID, YubiKey), session list with remote sign-out, rate-limited password fallback.
 
@@ -44,7 +54,7 @@ and get push notifications on your phone. One user, your own machine, no cloud.
 
 ## Requirements
 
-- **macOS or Linux**, on the same machine as Hermes Agent.
+- **macOS, Linux or Windows**, on the same machine as Hermes Agent.
 - **Node.js 22.18+** (the server is TypeScript that Node runs directly — no build step for the server).
 - **Hermes Agent 0.22+** with the gateway running (`hermes gateway start`) and its API server enabled
   (`API_SERVER_KEY` in `~/.hermes/.env`). The chat reads the key from there.
@@ -132,6 +142,9 @@ WantedBy=default.target
 ```
 
 `systemctl --user enable --now hermes-chat` (and `loginctl enable-linger $USER` so it runs without a login).
+
+**Windows** — no service wrapper; a shortcut to `npm start` in `shell:startup` is enough, or a small `.vbs`
+launcher to keep the console window hidden.
 
 ### Let Hermes write to the chat (optional)
 
@@ -223,7 +236,8 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) and [docs/ARCHITECTURE.md](docs/ARCHITECT
 ## Limitations
 
 - Single user by design.
-- Conversations from Telegram or the terminal are not shown here — the chat only sees its own Hermes sessions.
+- Conversations from other channels (Telegram, terminal) are not shown here — the chat imports sessions from the
+  Hermes desktop client and keeps its own web-chat sessions.
 - Hermes waits `approvals.timeout` seconds (in `~/.hermes/config.yaml`) for a permission answer and then
   treats it as denied; this setting is shared by all Hermes channels.
 - The UI is in English by default; Ukrainian is available through the built-in overlay (Settings → Language).
