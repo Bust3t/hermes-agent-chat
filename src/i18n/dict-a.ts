@@ -35,6 +35,8 @@ export const uk: Record<string, string> = {
   'Pin': 'Закріпити',
   'Archive': 'Архів',
   'Unarchive': 'Розархівувати',
+  'Temporary': 'Тимчасовий',
+  'Temporary chat: this conversation is not kept in history': 'Тимчасовий чат: ця розмова не зберігається в історії',
   'Show more': 'Показати більше',
   'Show less': 'Згорнути',
   'In the "{name}" list': 'У списку «{name}»',

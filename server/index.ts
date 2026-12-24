@@ -4,7 +4,7 @@ import { readFile } from 'node:fs/promises'
 import { type IncomingMessage, type ServerResponse, createServer, request as httpRequest } from 'node:http'
 import { extname, join, normalize, sep } from 'node:path'
 import { BIND_HOST, PORT, PUBLIC_HOST, PUBLIC_URL, ROOT, ROUTER_URL } from './config.ts'
-import { closeDb, publicMessage } from './db.ts'
+import { closeDb, listChats, publicMessage } from './db.ts'
 import { closeEvents, emit, emitChat, eventsRoute, syncJobLinks } from './events.ts'
 import { gateway } from './gateway.ts'
 import { type Ctx, HttpError, PAGE_HEADERS, type Routes, sameOrigin, send } from './http.ts'
@@ -13,7 +13,7 @@ import { sweepUploads } from './media.ts'
 import { stopVoice, sweepSpeech } from './voice.ts'
 import { initNative, onCronChanged } from './native.ts'
 import { accountRoutes, loginRoutes } from './routes/auth.ts'
-import { chatRoutes } from './routes/chats.ts'
+import { chatRoutes, removeChat } from './routes/chats.ts'
 import { fileRoutes, serveDownloadLink } from './routes/files.ts'
 import { hookRoutes } from './routes/hooks.ts'
 import { jobRoutes } from './routes/jobs.ts'
@@ -154,6 +154,11 @@ sweepUploads()
 setInterval(() => sweepUploads(), 6 * 3600_000).unref()
 void sweepSpeech()
 setInterval(() => void sweepSpeech(), 24 * 3600_000).unref()
+
+// Temporary chats are ephemeral by design: anything left over from a previous run is removed on startup.
+void (async () => {
+  for (const c of listChats(true).filter((x) => x.temporary)) await removeChat(c).catch(() => {})
+})()
 
 server.listen(PORT, BIND_HOST, () => {
   console.log(`chat: http://${BIND_HOST}:${PORT}${DEV ? ' (dev)' : ''} → ${PUBLIC_URL}`)

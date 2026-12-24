@@ -55,7 +55,7 @@ export const api = {
   },
   /** Media, files and links from the whole conversation — the resources sheet's data. */
   resources: (id: string) => req<ChatResources>('GET', `/api/chats/${id}/resources`),
-  send: (body: { chatId?: string; text: string; attachments: string[]; model?: ModelChoice; mode?: ChatMode; listId?: string }) =>
+  send: (body: { chatId?: string; text: string; attachments: string[]; model?: ModelChoice; mode?: ChatMode; listId?: string; temporary?: boolean }) =>
     req<{ chat: Chat; messages: Message[] }>('POST', '/api/messages', body),
   stop: (messageId: string) => req('POST', `/api/messages/${messageId}/stop`),
   steer: (messageId: string, text: string) => req('POST', `/api/messages/${messageId}/steer`, { text }),

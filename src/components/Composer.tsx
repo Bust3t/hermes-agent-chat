@@ -1,4 +1,4 @@
-import { ArrowUp, BookMarked, Check, ChevronDown, FileText, Hand, ListChecks, Loader2, MessageCircleQuestion, MessageSquarePlus, Mic, Paperclip, Plus, Sparkles, Square, SquareSlash, X, Zap, type LucideIcon } from 'lucide-react'
+import { ArrowUp, BookMarked, Check, ChevronDown, FileText, Ghost, Hand, ListChecks, Loader2, MessageCircleQuestion, MessageSquarePlus, Mic, Paperclip, Plus, Sparkles, Square, SquareSlash, X, Zap, type LucideIcon } from 'lucide-react'
 import { useEffect, useImperativeHandle, useMemo, useRef, useState, type ReactNode, type Ref } from 'react'
 import { type CommandInfo, api, uploadUrl } from '../api.ts'
 import { useAutosize } from '../hooks/useAutosize.ts'
@@ -31,6 +31,9 @@ type Props = {
   /** Chat mode (like in Claude Code); without it there is no switcher (old chats). */
   mode?: ChatMode
   onMode?: (m: ChatMode) => void
+  /** Temporary chat toggle: the next new chat is not kept in history. Active state and click handler. */
+  tempActive?: boolean
+  onTemp?: () => void
   /** Model and effort selection (sits next to the send button, like in Claude). */
   modelSlot?: ReactNode
 }
@@ -99,7 +102,7 @@ const quoteBlock = (quote: string) =>
 /** Prepare text in the chat input field (e.g. "Discuss with Hermes" from the knowledge base). */
 export const setDraft = (key: string, text: string) => drafts.set(key, text)
 
-export function Composer({ ref, running, answering, onSend, onStop, onSteer, onBtw, onError, draftKey, commands, onManagePrompts, mode, onMode, modelSlot }: Props) {
+export function Composer({ ref, running, answering, onSend, onStop, onSteer, onBtw, onError, draftKey, commands, onManagePrompts, mode, onMode, tempActive, onTemp, modelSlot }: Props) {
   const [text, setText] = useState(() => drafts.get(draftKey) ?? '')
   const [quote, setQuoteState] = useState(() => quotes.get(draftKey) ?? '')
   const setQuote = (key: string, q: string) => {
@@ -402,6 +405,17 @@ export function Composer({ ref, running, answering, onSend, onStop, onSteer, onB
             }}
           />
           {mode && onMode && <ModePicker mode={mode} onMode={onMode} />}
+          {onTemp && (
+            <button
+              type="button"
+              className={`mode-chip temp-chip${tempActive ? ' is-temp' : ''}`}
+              onClick={onTemp}
+              title={t('Temporary chat: this conversation is not kept in history')}
+            >
+              <Ghost size={15} />
+              <span className="mode-chip-label">{t('Temporary')}</span>
+            </button>
+          )}
           <div className="composer-spacer" />
           {recorder.recording ? (
             <span className="rec-time" aria-live="polite">

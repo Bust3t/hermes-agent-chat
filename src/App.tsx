@@ -135,6 +135,30 @@ export default function App() {
   const composer = useRef<ComposerHandle>(null)
 
   const current = chats.find((c) => c.id === currentId) ?? null
+
+  /** Temporary chat: the next new chat is not kept in history. Session-only, never persisted. */
+  const [tempMode, setTempMode] = useState(false)
+  /** The temporary chat currently open, so leaving it (or closing the tab) removes it. */
+  const tempChatId = useRef<string | null>(null)
+  useEffect(() => {
+    // Opening an existing chat ends temporary mode; inside a temporary chat the chip is hidden anyway.
+    if (currentId) setTempMode(false)
+    const id = tempChatId.current
+    // Leaving the temporary chat deletes it: it must not linger in history or on the server.
+    if (id && id !== currentId) {
+      tempChatId.current = null
+      void api.deleteChat(id).catch(() => {})
+    }
+  }, [currentId])
+  // Best-effort removal when the tab is closed or navigated away (the server also sweeps leftovers on startup).
+  useEffect(() => {
+    const bye = () => {
+      const id = tempChatId.current
+      if (id) void fetch(`/api/chats/${id}`, { method: 'DELETE', keepalive: true }).catch(() => {})
+    }
+    window.addEventListener('pagehide', bye)
+    return () => window.removeEventListener('pagehide', bye)
+  }, [])
   /** Unread in chats with notifications: the number on the app icon and on the menu button. */
   const unreadTotal = chats.reduce((n, c) => n + (c.muted ? 0 : c.unread), 0)
   const list = currentId ? messages[currentId] : undefined
@@ -277,9 +301,10 @@ export default function App() {
         chatId: currentId ?? undefined,
         text,
         attachments: attachments.map((a) => a.id),
-        ...(currentId ? {} : { model: newModel, mode: newMode, ...(newListId ? { listId: newListId } : {}) }),
+        ...(currentId ? {} : { model: newModel, mode: newMode, ...(newListId ? { listId: newListId } : {}), ...(tempMode ? { temporary: true } : {}) }),
       })
       applyChat(r)
+      if (r.chat.temporary) tempChatId.current = r.chat.id
       if (!currentId) {
         setNewModel(defaults.current?.defaultModel ?? null)
         setNewMode(defaults.current?.defaultMode ?? 'auto')
@@ -327,6 +352,13 @@ export default function App() {
 
   const setModel = (v: ModelChoice) => (current ? store.patchChat(current.id, { model: v }) : setNewModel(v))
   const setMode = (m: ChatMode) => (current ? store.patchChat(current.id, { mode: m }) : setNewMode(m))
+
+  /** The temporary-chat toggle: starts a throwaway conversation; turning it on leaves the current chat. */
+  const toggleTemp = () => {
+    const next = !tempMode
+    setTempMode(next)
+    if (next && currentId) navigate(null)
+  }
 
   /** A new chat right away with the cursor in the input field (and the keyboard open on a phone, see keyboard.ts). */
   const newChat = (listId: string | null = null) => {
@@ -389,6 +421,8 @@ export default function App() {
       modelSlot={<ModelPicker value={current ? current.model : newModel} options={models} onChange={setModel} narrow={narrow} />}
       mode={current?.mode ?? newMode}
       onMode={setMode}
+      tempActive={tempMode}
+      onTemp={current?.temporary ? undefined : toggleTemp}
     />
   ) : (
     <div className="composer-legacy">{t('This chat was created with an older version: you can read it, but continue the conversation in a new chat.')}</div>

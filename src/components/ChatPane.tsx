@@ -151,7 +151,10 @@ export function ChatPane({ chat, list, loading, hasMore, loadingOlder, onLoadOld
             </button>
           </>
         )}
-        <span className="topbar-title">{chat?.title || 'Hermes'}</span>
+        <span className="topbar-title">
+          {chat?.title || 'Hermes'}
+          {chat?.temporary && <span className="temp-badge">{t('Temporary')}</span>}
+        </span>
       </div>
       <div className="topbar-right">
         {chat && hasResources && (

@@ -111,6 +111,8 @@ export type Chat = {
   title: string
   pinned: boolean
   archived: boolean
+  /** Temporary chat: hidden from the sidebar and search; removed when the person leaves or the server restarts. */
+  temporary: boolean
   model: ModelChoice
   createdAt: number
   updatedAt: number

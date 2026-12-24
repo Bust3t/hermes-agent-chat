@@ -98,7 +98,7 @@ function chatResourcesOf(chatId: string): ChatResources {
   return out
 }
 
-async function sendMessage(body: { chatId?: string; text?: string; attachments?: string[]; model?: ModelChoice; mode?: string; listId?: string }) {
+async function sendMessage(body: { chatId?: string; text?: string; attachments?: string[]; model?: ModelChoice; mode?: string; listId?: string; temporary?: boolean }) {
   const text = String(body.text ?? '').trim()
   const attachments: Attachment[] = (body.attachments ?? [])
     .map((id) => getUpload(String(id)))
@@ -118,6 +118,8 @@ async function sendMessage(body: { chatId?: string; text?: string; attachments?:
       titleSource: 'auto',
       ...(isMode(body.mode) ? { mode: body.mode } : {}),
       ...(body.listId && listLists().some((l) => l.id === body.listId) ? { listId: body.listId } : {}),
+      // Temporary chats never touch the sidebar; the client deletes them when it leaves.
+      ...(body.temporary ? { temporary: true } : {}),
     })
   } else if (body.model !== undefined) {
     updateChat(chat.id, { model: body.model })
@@ -140,7 +142,7 @@ async function sendMessage(body: { chatId?: string; text?: string; attachments?:
 }
 
 /** Delete the chat entirely: stop Hermes' work, remove the files, the Hermes session and the links. */
-async function removeChat(chat: ChatRow) {
+export async function removeChat(chat: ChatRow) {
   const messages = listMessages(chat.id)
   if (chat.engine === 'native') {
     for (const msg of messages) {
@@ -169,7 +171,7 @@ export async function chatRoutes({ req, res, url, path, method }: Ctx): Promise<
   if (path === '/api/chats/delete-all' && method === 'POST') {
     const b = await readJson<{ confirm?: string }>(req)
     if (b.confirm !== 'delete-all') throw new HttpError(400, 'Confirmation required')
-    const all = listChats()
+    const all = listChats(true) // includes temporary chats
     for (const c of all) await removeChat(c)
     return send(res, 200, { deleted: all.length })
   }

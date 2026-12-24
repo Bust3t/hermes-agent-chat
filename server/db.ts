@@ -154,6 +154,9 @@ const MIGRATIONS: (() => void)[] = [
   },
   // 8: archived chats — hidden from the sidebar's date groups, listed in the collapsible Archive section.
   () => db.exec(`ALTER TABLE chats ADD COLUMN archived INTEGER NOT NULL DEFAULT 0`),
+  // 9: temporary chats — hidden from the sidebar and search; removed when the person leaves them
+  // (client deletes on navigation) and any leftovers on server start.
+  () => db.exec(`ALTER TABLE chats ADD COLUMN temporary INTEGER NOT NULL DEFAULT 0`),
 ]
 
 function migrate() {
@@ -196,6 +199,7 @@ function toChat(r: Row): ChatRow {
     titleSource: str(r.title_source),
     pinned: Boolean(r.pinned),
     archived: Boolean(r.archived),
+    temporary: Boolean(r.temporary),
     model: json<ModelChoice>(r.model, null),
     createdAt: Number(r.created_at),
     updatedAt: Number(r.updated_at),
@@ -240,9 +244,9 @@ const RUNNING = `EXISTS (SELECT 1 FROM messages m WHERE m.chat_id = c.id AND m.s
 const UNREAD = `(SELECT COUNT(*) FROM messages m WHERE m.chat_id = c.id AND m.role = 'assistant' AND m.status IN ('done','error') AND COALESCE(m.finished_at, m.created_at) > c.read_at)`
 const CHAT = `c.*, ${RUNNING} AS running, ${UNREAD} AS unread`
 
-export function listChats(): ChatRow[] {
+export function listChats(includeTemporary = false): ChatRow[] {
   return db
-    .prepare(`SELECT ${CHAT} FROM chats c ORDER BY c.pinned DESC, c.updated_at DESC`)
+    .prepare(`SELECT ${CHAT} FROM chats c ${includeTemporary ? '' : 'WHERE c.temporary = 0'} ORDER BY c.pinned DESC, c.updated_at DESC`)
     .all()
     .map(toChat)
 }
@@ -306,7 +310,7 @@ export function searchMessages(query: string, limit = 50): SearchHit[] {
        FROM messages_fts f
        JOIN messages m ON m.id = f.message_id
        JOIN chats c ON c.id = f.chat_id
-       WHERE messages_fts MATCH ?
+       WHERE messages_fts MATCH ? AND c.temporary = 0
        ORDER BY rank
        LIMIT ?`,
     )
@@ -383,7 +387,7 @@ export function setSyncMark(chatId: string, sessionId: string, lastRowId: number
 
 export function updateChat(
   id: string,
-  patch: { title?: string; titleSource?: string; pinned?: boolean; archived?: boolean; model?: ModelChoice; touch?: boolean; sessionId?: string; control?: Chat['control']; mode?: ChatMode; listId?: string | null; updatedAt?: number },
+  patch: { title?: string; titleSource?: string; pinned?: boolean; archived?: boolean; temporary?: boolean; model?: ModelChoice; touch?: boolean; sessionId?: string; control?: Chat['control']; mode?: ChatMode; listId?: string | null; updatedAt?: number },
 ) {
   const sets: string[] = []
   const args: (string | number | null)[] = []
@@ -402,6 +406,10 @@ export function updateChat(
   if (patch.archived !== undefined) {
     sets.push('archived = ?')
     args.push(patch.archived ? 1 : 0)
+  }
+  if (patch.temporary !== undefined) {
+    sets.push('temporary = ?')
+    args.push(patch.temporary ? 1 : 0)
   }
   if (patch.model !== undefined) {
     sets.push('model = ?')
