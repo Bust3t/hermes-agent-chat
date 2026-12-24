@@ -160,7 +160,7 @@ export default function App() {
     return () => window.removeEventListener('pagehide', bye)
   }, [])
   /** Unread in chats with notifications: the number on the app icon and on the menu button. */
-  const unreadTotal = chats.reduce((n, c) => n + (c.muted ? 0 : c.unread), 0)
+  const unreadTotal = chats.reduce((n, c) => n + (c.muted || c.temporary ? 0 : c.unread), 0)
   const list = currentId ? messages[currentId] : undefined
   const chatPage = currentId ? pages[currentId] : undefined
   const runningMsg = list?.findLast((m) => m.role === 'assistant' && ACTIVE.has(m.status)) ?? null
@@ -456,7 +456,7 @@ export default function App() {
           {sidebar && <div className="scrim" onClick={() => setSidebar(false)} />}
           <Sidebar
             narrow={narrow}
-            chats={chats}
+            chats={chats.filter((c) => !c.temporary)}
             currentId={currentId}
             username={username}
             onSelect={(id) => {

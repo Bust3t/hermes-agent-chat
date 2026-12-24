@@ -55,7 +55,14 @@ export function useChats(enabled: boolean, events: Events) {
   const pending = useRef(new Map<string, Pending>())
 
   const putChat = useCallback((chat: Chat) => setChats((c) => sortChats([...c.filter((x) => x.id !== chat.id), chat])), [])
-  const loadChats = useCallback(() => api.chats().then((c) => setChats(sortChats(c))), [])
+  const loadChats = useCallback(
+    () =>
+      api.chats().then((c) =>
+        // The server's list hides temporary chats; keep the ones currently open so an open temporary chat survives a refresh.
+        setChats((prev) => sortChats([...c, ...prev.filter((x) => x.temporary && openChats.current().includes(x.id))])),
+      ),
+    [],
+  )
   const loadLists = useCallback(() => api.lists().then(setLists), [])
 
   /** A chat with messages. Events that arrived during the request are laid over the snapshot. */
