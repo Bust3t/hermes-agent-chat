@@ -152,6 +152,8 @@ const MIGRATIONS: (() => void)[] = [
   () => {
     db.exec(`CREATE TABLE IF NOT EXISTS prompts (id TEXT PRIMARY KEY, name TEXT NOT NULL UNIQUE, text TEXT NOT NULL, created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL)`)
   },
+  // 8: archived chats — hidden from the sidebar's date groups, listed in the collapsible Archive section.
+  () => db.exec(`ALTER TABLE chats ADD COLUMN archived INTEGER NOT NULL DEFAULT 0`),
 ]
 
 function migrate() {
@@ -193,6 +195,7 @@ function toChat(r: Row): ChatRow {
     title: str(r.title),
     titleSource: str(r.title_source),
     pinned: Boolean(r.pinned),
+    archived: Boolean(r.archived),
     model: json<ModelChoice>(r.model, null),
     createdAt: Number(r.created_at),
     updatedAt: Number(r.updated_at),
@@ -380,7 +383,7 @@ export function setSyncMark(chatId: string, sessionId: string, lastRowId: number
 
 export function updateChat(
   id: string,
-  patch: { title?: string; titleSource?: string; pinned?: boolean; model?: ModelChoice; touch?: boolean; sessionId?: string; control?: Chat['control']; mode?: ChatMode; listId?: string | null; updatedAt?: number },
+  patch: { title?: string; titleSource?: string; pinned?: boolean; archived?: boolean; model?: ModelChoice; touch?: boolean; sessionId?: string; control?: Chat['control']; mode?: ChatMode; listId?: string | null; updatedAt?: number },
 ) {
   const sets: string[] = []
   const args: (string | number | null)[] = []
@@ -395,6 +398,10 @@ export function updateChat(
   if (patch.pinned !== undefined) {
     sets.push('pinned = ?')
     args.push(patch.pinned ? 1 : 0)
+  }
+  if (patch.archived !== undefined) {
+    sets.push('archived = ?')
+    args.push(patch.archived ? 1 : 0)
   }
   if (patch.model !== undefined) {
     sets.push('model = ?')

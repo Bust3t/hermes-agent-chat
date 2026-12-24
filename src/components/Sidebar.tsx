@@ -1,5 +1,7 @@
 import {
   AlarmClock,
+  Archive,
+  ArchiveRestore,
   Pause,
   Blocks,
   BookOpen,
@@ -37,6 +39,7 @@ type Props = {
   onNew: () => void
   onRename: (id: string, title: string) => void
   onPin: (id: string, pinned: boolean) => void
+  onArchive: (id: string, archived: boolean) => void
   onRead: (id: string) => void
   onDelete: (id: string) => void
   onMoveToList: (chatId: string, listId: string | null) => void
@@ -168,12 +171,13 @@ type ChatItemProps = {
   onSelect: () => void
   onRename: (t: string) => void
   onPin: () => void
+  onArchive: () => void
   onRead: () => void
   onDelete: () => void
   onMove: (listId: string | null) => void
 }
 
-function ChatItem({ chat, active, narrow, lists, indent, onSelect, onRename, onPin, onRead, onDelete, onMove }: ChatItemProps) {
+function ChatItem({ chat, active, narrow, lists, indent, onSelect, onRename, onPin, onArchive, onRead, onDelete, onMove }: ChatItemProps) {
   const [menu, setMenu] = useState<null | 'main' | 'lists' | 'confirm'>(null)
   const [editing, setEditing] = useState(false)
   const [title, setTitle] = useState(chat.title)
@@ -231,6 +235,7 @@ function ChatItem({ chat, active, narrow, lists, indent, onSelect, onRename, onP
         }),
       },
       { label: chat.pinned ? t('Unpin') : t('Pin'), icon: chat.pinned ? <PinOff size={sz} /> : <Pin size={sz} />, run: run(onPin) },
+      { label: chat.archived ? t('Unarchive') : t('Archive'), icon: chat.archived ? <ArchiveRestore size={sz} /> : <Archive size={sz} />, run: run(onArchive) },
     ]
     if (lists.length) actions.push({ label: inList ? t('In the "{name}" list', { name: inList.name }) : t('Add to list'), icon: <FolderPlus size={sz} />, run: () => setMenu('lists') })
     actions.push({ label: t('Delete'), icon: <Trash2 size={sz} />, danger: true, run: () => setMenu('confirm') })
@@ -426,7 +431,7 @@ export function Sidebar(p: Props) {
   }
   const heldId = held.keep ? held.id : null
   const lifted = useCallback(
-    (c: Chat) => !q && ((c.unread > 0 && !c.muted && c.id !== p.currentId) || c.id === heldId),
+    (c: Chat) => !q && !c.archived && ((c.unread > 0 && !c.muted && c.id !== p.currentId) || c.id === heldId),
     [q, p.currentId, heldId],
   )
   const fresh = p.chats.filter(lifted).sort((a, b) => b.updatedAt - a.updatedAt)
@@ -437,6 +442,8 @@ export function Sidebar(p: Props) {
     const out: [string, Chat[]][] = []
     for (const c of list) {
       if (lifted(c)) continue
+      // Archived chats live only in the Archive section.
+      if (c.archived) continue
       // Without a search, chats from lists are shown only in their own list; pinned ones — in "Pinned";
       // chats with scheduled jobs — in the "Jobs" group.
       if (!q && !c.pinned && c.jobs?.length) continue
@@ -465,6 +472,7 @@ export function Sidebar(p: Props) {
       onSelect={() => p.onSelect(c.id)}
       onRename={(t) => p.onRename(c.id, t)}
       onPin={() => p.onPin(c.id, !c.pinned)}
+      onArchive={() => p.onArchive(c.id, !c.archived)}
       onRead={() => p.onRead(c.id)}
       onDelete={() => p.onDelete(c.id)}
       onMove={(l) => p.onMoveToList(c.id, l)}
@@ -472,9 +480,14 @@ export function Sidebar(p: Props) {
   )
 
   // Dynamic group: chats that receive results of a scheduled job (the server watches Hermes).
-  const taskChats = p.chats.filter((c) => !c.pinned && c.jobs?.length && !lifted(c))
+  const taskChats = p.chats.filter((c) => !c.pinned && !c.archived && c.jobs?.length && !lifted(c))
   const pinned = groups.find(([g]) => g === 'Pinned')
   const rest = groups.filter(([g]) => g !== 'Pinned')
+  const archivedChats = useMemo(
+    () => p.chats.filter((c) => c.archived && (!q || c.title.toLowerCase().includes(q))).sort((a, b) => b.updatedAt - a.updatedAt),
+    [p.chats, q],
+  )
+  const [archiveOpen, setArchiveOpen] = useState(false)
 
   return (
     <nav className="sidebar">
@@ -605,7 +618,7 @@ export function Sidebar(p: Props) {
               <ListBlock
                 key={l.id}
                 list={l}
-                chats={p.chats.filter((c) => c.listId === l.id && !c.pinned && !c.jobs?.length && !lifted(c))}
+                chats={p.chats.filter((c) => c.listId === l.id && !c.pinned && !c.archived && !c.jobs?.length && !lifted(c))}
                 p={p}
                 closed={closedLists.has(l.id)}
                 toggle={() => toggleList(l.id)}
@@ -626,6 +639,22 @@ export function Sidebar(p: Props) {
             {list.map((c) => item(c))}
           </div>
         ))}
+        {archivedChats.length > 0 && (
+          <div className="chat-group">
+            <button
+              type="button"
+              className="chat-group-title group-with-icon group-toggle"
+              aria-expanded={archiveOpen}
+              onClick={() => setArchiveOpen((v) => !v)}
+            >
+              <Archive size={p.narrow ? 16 : 13} />
+              <span>{t('Archive')}</span>
+              {!archiveOpen && <span className="group-count">{archivedChats.length}</span>}
+              <ChevronRight size={p.narrow ? 16 : 13} className={`list-chevron ${archiveOpen ? 'is-open' : ''}`} />
+            </button>
+            {archiveOpen && archivedChats.map((c) => item(c))}
+          </div>
+        )}
         {!groups.length && q && <div className="chat-empty">{t('Nothing found')}</div>}
         {!p.chats.length && !q && <div className="chat-empty">{t('Your chats will appear here')}</div>}
       </div>

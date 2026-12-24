@@ -190,7 +190,7 @@ export function useChats(enabled: boolean, events: Events) {
   )
 
   const patchChat = useCallback(
-    (id: string, patch: Partial<Pick<Chat, 'title' | 'pinned' | 'listId' | 'model' | 'mode'>>) =>
+    (id: string, patch: Partial<Pick<Chat, 'title' | 'pinned' | 'archived' | 'listId' | 'model' | 'mode'>>) =>
       optimistic(
         () => setChats((c) => sortChats(c.map((x) => (x.id === id ? { ...x, ...patch } : x)))),
         api.patchChat(id, patch),

@@ -449,6 +449,7 @@ export default function App() {
             onNewInList={(listId) => newChat(listId)}
             onRename={(id, title) => store.patchChat(id, { title })}
             onPin={(id, pinned) => store.patchChat(id, { pinned })}
+            onArchive={(id, archived) => store.patchChat(id, { archived })}
             onRead={markRead}
             onDelete={store.removeChat}
           />

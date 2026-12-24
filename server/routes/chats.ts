@@ -203,7 +203,7 @@ export async function chatRoutes({ req, res, url, path, method }: Ctx): Promise<
     if (!chat) throw new HttpError(404, 'Chat not found')
     if (method === 'GET') return send(res, 200, chatView(chat))
     if (method === 'PATCH') {
-      const b = await readJson<{ title?: string; pinned?: boolean; model?: ModelChoice; mode?: string; listId?: string | null; muted?: boolean }>(req)
+      const b = await readJson<{ title?: string; pinned?: boolean; archived?: boolean; model?: ModelChoice; mode?: string; listId?: string | null; muted?: boolean }>(req)
       if (typeof b.muted === 'boolean') setMuted(chat.id, b.muted)
       if (typeof b.title === 'string' && b.title.trim()) {
         const title = b.title.trim().slice(0, 120)
@@ -211,6 +211,7 @@ export async function chatRoutes({ req, res, url, path, method }: Ctx): Promise<
         if (chat.engine === 'native') void nativeRename(chat, title)
       }
       if (typeof b.pinned === 'boolean') updateChat(chat.id, { pinned: b.pinned })
+      if (typeof b.archived === 'boolean') updateChat(chat.id, { archived: b.archived })
       if (b.listId === null || (typeof b.listId === 'string' && listLists().some((l) => l.id === b.listId))) updateChat(chat.id, { listId: b.listId })
       if (b.model !== undefined) updateChat(chat.id, { model: b.model })
       if (isMode(b.mode)) {

@@ -110,6 +110,7 @@ export type Chat = {
   id: string
   title: string
   pinned: boolean
+  archived: boolean
   model: ModelChoice
   createdAt: number
   updatedAt: number
